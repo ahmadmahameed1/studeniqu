@@ -157,6 +157,8 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .chart-svg .hit { fill: transparent; }
 .chart-svg .mark:hover .hit, .chart-svg .mark:focus .hit { fill: var(--chip); }
 .chart-svg .mark:focus { outline: none; }
+/* Keyboard focus: a 2px primary-color frame around the mark (≥3:1 against the card and the hover fill). */
+.chart-svg .mark:focus-visible .hit { stroke: var(--primary); stroke-width: 2; }
 .chart-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .chart-table th, .chart-table td { text-align: start; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 .small { font-size: .8rem; margin: 8px 0 0; }
