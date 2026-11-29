@@ -55,6 +55,28 @@
     return node;
   }
 
+  /*
+   * Keyboard focus (WCAG 2.4.3). Re-rendering a list replaces its elements, which would drop focus
+   * to <body>. Controls that re-render carry data-focus="<key>"; we remember the focused key and
+   * focus the matching new element afterwards.
+   */
+  function focusedKey() {
+    var a = document.activeElement;
+    return a && a.getAttribute ? a.getAttribute('data-focus') : null;
+  }
+  function restoreFocus(key, fallbackId) {
+    var target = key && document.querySelector('[data-focus="' + key + '"]');
+    if (!target && fallbackId) target = $(fallbackId);
+    if (target) target.focus();
+  }
+  function moveFocus(id) {
+    var node = $(id);
+    if (!node) return;
+    node.focus();
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }
+
   function formatDate(iso) {
     var p = iso.split('-');
     return 'יום ' + P.DAY_NAMES[P.weekday(iso)] + ' ' + Number(p[2]) + '.' + Number(p[1]);
@@ -130,7 +152,7 @@
       subs.length ? el('span', { text: ' · ' + doneSubs + '/' + subs.length + ' תתי-משימות' }) : null
     ]);
 
-    var status = el('select', { 'aria-label': 'סטטוס', onchange: function (e) {
+    var status = el('select', { 'aria-label': 'סטטוס המשימה ' + task.title, 'data-focus': 'status-' + task.id, onchange: function (e) {
       task.status = e.target.value; save(); render();
     } });
     Object.keys(STATUS).forEach(function (k) {
@@ -141,42 +163,48 @@
 
     var actions = el('div', { class: 'task-actions' }, [
       status,
-      el('button', { type: 'button', class: 'btn small', text: 'עריכה', onclick: function () { startEdit(task); } }),
-      el('button', { type: 'button', class: 'btn small danger', text: 'מחיקה', onclick: function () {
-        if (!confirm('למחוק את "' + task.title + '"?')) return;
-        state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
-        if (editingId === task.id) resetForm();
-        save(); render();
-      } })
+      el('button', { type: 'button', class: 'btn small', text: 'עריכה', 'aria-label': 'עריכת המשימה ' + task.title,
+        'data-focus': 'edit-' + task.id, onclick: function () { startEdit(task); } }),
+      el('button', { type: 'button', class: 'btn small danger', text: 'מחיקה', 'aria-label': 'מחיקת המשימה ' + task.title,
+        onclick: function () {
+          if (!confirm('למחוק את "' + task.title + '"?')) return;
+          state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
+          if (editingId === task.id) resetForm();
+          save(); render();
+          moveFocus('tasks-title'); // the task is gone; continue from the list heading
+        } })
     ]);
 
-    var subList = el('ul', { class: 'subtasks' });
+    var subList = el('ul', { class: 'subtasks', 'aria-label': 'תתי-משימות של ' + task.title });
     subs.forEach(function (s, i) {
-      var cb = el('input', { type: 'checkbox', 'aria-label': s.title, onchange: function (e) {
+      var cb = el('input', { type: 'checkbox', 'aria-label': s.title, 'data-focus': 'sub-' + task.id + '-' + i, onchange: function (e) {
         s.done = e.target.checked; save(); render();
       } });
       cb.checked = !!s.done;
       subList.appendChild(el('li', { class: s.done ? 'done' : '' }, [
         cb,
-        el('span', { text: s.title }),
-        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת תת-משימה', onclick: function () {
+        el('span', { text: s.title, 'aria-hidden': 'true' }), // the checkbox already reads the title
+        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת תת-המשימה ' + s.title, onclick: function () {
           subs.splice(i, 1); save(); render();
+          restoreFocus('subinput-' + task.id, 'tasks-title');
         } })
       ]));
     });
 
-    var subInput = el('input', { placeholder: 'תת-משימה חדשה', maxlength: '120', 'aria-label': 'תת-משימה חדשה' });
+    var subInput = el('input', { placeholder: 'תת-משימה חדשה', maxlength: '120', 'aria-label': 'תת-משימה חדשה עבור ' + task.title,
+      'data-focus': 'subinput-' + task.id });
     var subForm = el('form', { class: 'sub-form', onsubmit: function (e) {
       e.preventDefault();
       var v = subInput.value.trim();
       if (!v) return;
       task.subtasks = subs.concat([{ title: v, done: false }]);
       save(); render();
-    } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: 'הוספה' })]);
+    } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: 'הוספה', 'aria-label': 'הוספת תת-משימה ל' + task.title,
+      'data-focus': 'subadd-' + task.id })]);
 
     return el('li', { class: 'task' + (overdue ? ' overdue' : '') + (task.status === 'done' ? ' done' : '') }, [
       el('div', { class: 'task-head' }, [
-        el('div', null, [el('div', { class: 'task-title', text: task.title }), meta]),
+        el('div', null, [el('h3', { class: 'task-title', text: task.title }), meta]),
         actions
       ]),
       subList,
@@ -186,9 +214,11 @@
 
   function renderTasks() {
     var list = $('task-list');
+    var key = list.contains(document.activeElement) ? focusedKey() : null;
     list.textContent = '';
     sortedTasks().forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
+    if (key) restoreFocus(key, 'tasks-title');
   }
 
   /* ---------- availability ---------- */
@@ -294,7 +324,7 @@
     $('chat-input').value = '';
     var res = Chat.applyCommand(text, draft.options);
     addMsg(res.reply, 'bot');
-    if (res.ok) propose(res.options);
+    if (res.ok) propose(res.options); // focus stays in the chat input
   }
 
   function approve() {
@@ -304,11 +334,13 @@
     $('draft').hidden = true;
     save();
     render();
+    moveFocus('approved-title');
   }
 
   function reject() {
     draft = null;
     $('draft').hidden = true;
+    moveFocus('propose-btn');
   }
 
   function renderApproved() {
@@ -374,10 +406,11 @@
   $('task-cancel').addEventListener('click', resetForm);
   $('propose-btn').addEventListener('click', function () {
     propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. אפשר לבקש שינוי כאן.\n' + Chat.HELP);
+    moveFocus('draft-title');
   });
   $('replan-btn').addEventListener('click', function () {
     propose(null, 'הכנתי הצעה לתכנון מחדש מהיום, לפי מה שנשאר. היא תחליף את התוכנית הקודמת רק אם תאשר/י.');
-    $('draft').scrollIntoView({ behavior: 'smooth' });
+    moveFocus('draft-title');
   });
   $('chat-form').addEventListener('submit', onChat);
   $('approve-btn').addEventListener('click', approve);
