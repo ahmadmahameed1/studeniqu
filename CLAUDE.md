@@ -21,6 +21,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `js/charts.js` (experimental): pure `chartData` plus inline-SVG rendering with a table view. Single-series bars in `--series-1`; text uses text colors, not the series color. Show/table preferences in `localStorage` key `studeniqu.chartsPrefs`.
 - `js/app.js`: state, `localStorage` persistence (key `studeniqu.v1`) and rendering.
 - `tests/tests.html` + `tests/planner.test.js`: browser tests for planner and chat.
+- `tests/a11y.js` + `tests/a11y.test.js`: accessibility helpers (contrast ratio, accessible name, automatic audit) and tests that load `index.html` in an iframe (need a local static server; on `file://` they report "skipped").
 
 ## Code conventions
 
@@ -28,6 +29,14 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - Keep planning and chat logic pure and covered by tests; keep DOM code in `app.js`.
 - Build DOM with `textContent`, never `innerHTML` with user data.
 - The planner is a local algorithm, not an AI model. Never commit API keys; the repo is public.
+
+## Accessibility (WCAG 2.2 AA)
+
+- Every control needs an accessible name; per-task controls include the task title (`'מחיקת המשימה ' + task.title`).
+- Controls that re-render get `data-focus="<stable key>"` so `renderTasks` can restore focus. After an action that removes or hides the focused element, move focus with `moveFocus(id)`.
+- Never remove the focus outline without a `:focus-visible` replacement. Use `--focus` for rings and `--control-border` for form controls; text colors must stay >= 4.5:1 and UI parts >= 3:1 in light and dark. When a color changes, update `PALETTE` in `tests/a11y.test.js`.
+- Charts are `role="img"` with an `aria-label` that lists every value; nothing focusable inside them.
+- Use logical CSS properties (`inset-inline-start`, `padding-inline-start`) to keep RTL working.
 
 ## Testing
 
