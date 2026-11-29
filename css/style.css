@@ -4,6 +4,7 @@
   --text: #1d2433;
   --muted: #667085;
   --border: #e3e6ee;
+  --field-border: #828b9e; /* form fields: 3.42:1 on the card, 3.20:1 on the field background */
   --primary: #3355dd;
   --primary-text: #ffffff;
   --warn: #c2410c;
@@ -19,6 +20,7 @@
     --text: #e6e9f0;
     --muted: #98a2b3;
     --border: #2b3240;
+    --field-border: #667289; /* 3.40:1 on the card, 3.80:1 on the field background */
     --primary: #6d8bff;
     --primary-text: #0b0e14;
     --warn: #fb923c;
@@ -62,7 +64,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 24px; }
 
 label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
 label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
-input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--field-border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
 input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 
 .task-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -87,7 +89,7 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .task-meta .late { color: var(--warn); font-weight: 600; }
 .task-meta .soon { color: var(--text); font-weight: 600; }
 .task-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.task-actions select { font: inherit; font-size: .85rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+.task-actions select { font: inherit; font-size: .85rem; color: var(--text); background: var(--bg); border: 1px solid var(--field-border); border-radius: 6px; padding: 2px 6px; }
 .subtasks { list-style: none; padding: 0; margin: 8px 0 0; }
 .subtasks li { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
 .subtasks li.done span { text-decoration: line-through; color: var(--muted); }
