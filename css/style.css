@@ -10,6 +10,7 @@
   --warn-bg: #fff4ed;
   --ok: #15803d;
   --chip: #eef1fb;
+  --badge-text: #5b6477; /* 5.27:1 on --chip; --muted is only 4.41:1 there */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -25,6 +26,7 @@
     --warn-bg: #2a1d14;
     --ok: #4ade80;
     --chip: #232a38;
+    --badge-text: #98a2b3; /* 5.59:1 on --chip */
   }
 }
 
@@ -75,7 +77,7 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .btn.danger { color: var(--warn); }
 
 .muted { color: var(--muted); }
-.badge { font-size: .75rem; background: var(--chip); color: var(--muted); border-radius: 999px; padding: 2px 8px; font-weight: 400; }
+.badge { font-size: .75rem; background: var(--chip); color: var(--badge-text); border-radius: 999px; padding: 2px 8px; font-weight: 400; }
 
 .task-list { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .task { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
@@ -125,7 +127,7 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
   --series-1: #2a78d6;
   --chart-grid: #e1e0d9;
   --chart-axis: #c3c2b7;
-  --chart-muted: #898781;
+  --chart-muted: #6b6a64; /* tick text: 5.43:1 on the card, 4.81:1 on the hover fill */
   --chart-capacity: #eef1fb;
 }
 @media (prefers-color-scheme: dark) {
@@ -133,6 +135,7 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
     --series-1: #3987e5;
     --chart-grid: #2c2c2a;
     --chart-axis: #383835;
+    --chart-muted: #9a9890; /* 5.71:1 on the card, 4.98:1 on the hover fill */
     --chart-capacity: #232a38;
   }
 }
