@@ -74,26 +74,43 @@
       'V' + (y + h - r) + 'Q' + x + ',' + (y + h) + ' ' + (x + r) + ',' + (y + h) + 'H' + xEnd + 'Z';
   }
 
+  /*
+   * Screen readers: the chart is a group named after its figure caption, and each
+   * focusable mark is an image named with the same text as its tooltip.
+   */
+  function chartSvg(container, W, H) {
+    var fig = container.closest ? container.closest('figure') : null;
+    var cap = fig ? fig.querySelector('figcaption') : null;
+    var attrs = { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'group' };
+    if (cap) attrs['aria-label'] = cap.textContent.replace(/\s+/g, ' ').trim();
+    return svgEl('svg', attrs);
+  }
+
+  function markEl(text) {
+    var g = svgEl('g', { class: 'mark', tabindex: '0', role: 'img', 'aria-label': text });
+    g.appendChild(svgEl('title', null, text));
+    return g;
+  }
+
   /* Vertical bars, first item on the right (RTL). */
   function renderColumns(container, items, unit) {
     container.textContent = '';
     var W = 360, H = 190, top = 16, bottom = 28, left = 8, right = 30;
     var plotW = W - left - right, plotH = H - top - bottom;
     var max = niceMax(Math.max.apply(null, items.map(function (d) { return Math.max(d.planned, d.capacity); })));
-    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img' });
+    var svg = chartSvg(container, W, H);
 
     [0, max / 2, max].forEach(function (v) {
       var y = top + plotH - (v / max) * plotH;
       svg.appendChild(svgEl('line', { x1: left, x2: left + plotW, y1: y, y2: y, class: v ? 'grid' : 'baseline' }));
-      svg.appendChild(svgEl('text', { x: W - 4, y: y + 4, class: 'tick', 'text-anchor': 'end' }, String(round(v))));
+      svg.appendChild(svgEl('text', { x: W - 4, y: y + 4, class: 'tick', 'text-anchor': 'end', 'aria-hidden': 'true' }, String(round(v))));
     });
 
     var slot = plotW / items.length;
     var bw = Math.min(28, slot - 8);
     items.forEach(function (d, i) {
       var cx = left + plotW - slot * (i + 0.5);
-      var g = svgEl('g', { class: 'mark', tabindex: '0' });
-      g.appendChild(svgEl('title', null, d.label + ': ' + d.planned + ' ' + unit + ' מתוך ' + d.capacity + ' פנויות'));
+      var g = markEl(d.label + ': ' + d.planned + ' ' + unit + ' מתוך ' + d.capacity + ' פנויות');
       g.appendChild(svgEl('rect', { x: cx - slot / 2, y: top, width: slot, height: plotH, class: 'hit' }));
       if (d.capacity > 0) {
         var ch = (d.capacity / max) * plotH;
@@ -117,12 +134,11 @@
     var xEnd = W - labelW;
     var plotW = xEnd - valueW;
     var max = Math.max.apply(null, items.map(function (d) { return d.value; })) || 1;
-    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img' });
+    var svg = chartSvg(container, W, H);
 
     items.forEach(function (d, i) {
       var y = top + i * rowH;
-      var g = svgEl('g', { class: 'mark', tabindex: '0' });
-      g.appendChild(svgEl('title', null, d.label + ': ' + d.value + ' ' + unit));
+      var g = markEl(d.label + ': ' + d.value + ' ' + unit);
       g.appendChild(svgEl('rect', { x: 0, y: y, width: W, height: rowH, class: 'hit' }));
       g.appendChild(svgEl('text', { x: W - 4, y: y + rowH / 2 + 4, class: 'label', 'text-anchor': 'end' }, d.label));
       var w = (d.value / max) * plotW;
