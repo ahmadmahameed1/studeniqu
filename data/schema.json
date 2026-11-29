@@ -40,6 +40,20 @@
         }
       }
     },
+    "planningSessions": {
+      "description": "Planning-time measurements (success metric): from 'propose plan' to 'approve and save'. Optional; older files without it are valid.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["seconds"],
+        "properties": {
+          "approvedAt": { "type": "string", "format": "date-time" },
+          "mode": { "enum": ["day", "week"] },
+          "seconds": { "type": "number", "minimum": 0, "maximum": 86400 },
+          "changes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
     "approvedPlan": {
       "description": "The last plan the student approved, or null.",
       "type": ["object", "null"],

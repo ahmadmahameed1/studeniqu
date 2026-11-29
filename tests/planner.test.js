@@ -221,6 +221,66 @@
     eq(c.hoursByDay, []);
   });
 
+  var M = window.Studeniqu.metrics;
+
+  test('metrics: duration in whole seconds, never negative', function () {
+    eq(M.durationSeconds(1000, 86400), 85);
+    eq(M.durationSeconds(1000, 1400), 0);
+    eq(M.durationSeconds(5000, 1000), 0);
+  });
+
+  test('metrics: duration format', function () {
+    eq(M.formatDuration(0), '0 שנ׳');
+    eq(M.formatDuration(40), '40 שנ׳');
+    eq(M.formatDuration(60), '1 דק׳');
+    eq(M.formatDuration(85), '1 דק׳ 25 שנ׳');
+    eq(M.formatDuration(3720), '1 שע׳ 2 דק׳');
+    eq(M.formatDuration(3600), '1 שע׳');
+  });
+
+  test('metrics: stats and summary line', function () {
+    eq(M.planningStats([]), null);
+    eq(M.summaryText(undefined), '');
+    var one = [{ seconds: 85, changes: 2 }];
+    eq(M.summaryText(one), 'זמן התכנון: 1 דק׳ 25 שנ׳ (2 שינויים בצ׳אט)');
+    var three = [{ seconds: 60, changes: 0 }, { seconds: 90, changes: 1 }, { seconds: 30, changes: 0 }];
+    var st = M.planningStats(three);
+    eq(st.count, 3);
+    eq(st.average, 60);
+    eq(st.last.seconds, 30);
+    eq(M.summaryText(three), 'זמן התכנון: 30 שנ׳ (בלי שינויים בצ׳אט) · ממוצע: 1 דק׳ ב-3 תוכניות');
+    eq(M.summaryText([{ seconds: 10, changes: 1 }]), 'זמן התכנון: 10 שנ׳ (שינוי אחד בצ׳אט)');
+  });
+
+  test('metrics: savings percent follows the spec formula', function () {
+    eq(M.savingsPercent(600, 360), 40);
+    eq(M.savingsPercent(300, 200), 33.3);
+    eq(M.savingsPercent(300, 450), -50);
+    eq(M.savingsPercent(0, 100), null);
+    eq(M.savingsPercent(null, 100), null);
+  });
+
+  test('metrics: planning sessions survive export and import', function () {
+    var s = D.fromSample(SAMPLE, TODAY);
+    eq(s.planningSessions, []);
+    s.planningSessions = [{ approvedAt: '2026-11-29T10:00:00.000Z', mode: 'week', seconds: 85, changes: 2 }];
+    eq(D.parseImport(D.toExport(s)).planningSessions, s.planningSessions);
+  });
+
+  test('metrics: import keeps valid sessions only and accepts older files', function () {
+    var base = { app: 'studeniqu', version: 1, tasks: [] };
+    eq(D.parseImport(base).planningSessions, []);
+    var r = D.parseImport(Object.assign({}, base, { planningSessions: [
+      { seconds: 70.4, mode: 'day', changes: 1, approvedAt: 'x' },
+      { seconds: -5 }, { seconds: 'abc' }, null, { seconds: 999999 },
+      { seconds: 30, mode: 'other', changes: -2 }
+    ] }));
+    eq(r.planningSessions, [
+      { approvedAt: 'x', mode: 'day', seconds: 70, changes: 1 },
+      { approvedAt: '', mode: 'week', seconds: 30, changes: 0 }
+    ]);
+  });
+
   var failed = results.filter(function (r) { return !r.ok; }).length;
   var ul = document.getElementById('results');
   results.forEach(function (r) {
