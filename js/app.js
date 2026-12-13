@@ -1,39 +1,84 @@
-/* STUDENIQU app: state, storage and rendering. */
+/* STUDENIQU app: state, sign-in, saving to the account and rendering. */
 (function () {
   'use strict';
 
   var P = window.Studeniqu.planner;
   var Chat = window.Studeniqu.chat;
-  var KEY = 'studeniqu.v1';
+  var Cloud = window.Studeniqu.cloud;
+  var KEY = 'studeniqu.v1';  // where earlier versions kept data in the browser; offered for import after sign-in
   var STATUS = { todo: 'לביצוע', doing: 'בתהליך', done: 'הושלם' };
 
   var defaultAvailability = { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3, 5: 2, 6: 0 };
 
-  var state = load();
+  var state = emptyState();
+  var user = null;           // signed-in Neon Auth user
   var draft = null;          // {plan, options}
   var editingId = null;
 
-  /* ---------- storage ---------- */
+  /* ---------- storage: the user's account in the database ---------- */
 
-  function load() {
-    var fresh = { tasks: [], availability: Object.assign({}, defaultAvailability), approvedPlan: null };
+  function emptyState() {
+    return { tasks: [], availability: Object.assign({}, defaultAvailability), approvedPlan: null };
+  }
+
+  /* Data an earlier version saved in this browser, or null if there is nothing worth importing. */
+  function readLocal() {
     try {
-      var raw = localStorage.getItem(KEY);
-      if (!raw) return fresh;
-      var data = JSON.parse(raw);
+      var data = JSON.parse(localStorage.getItem(KEY));
+      if (!data || !Array.isArray(data.tasks) || !data.tasks.length) return null;
       return {
-        tasks: Array.isArray(data.tasks) ? data.tasks : [],
+        tasks: data.tasks,
         availability: Object.assign({}, defaultAvailability, data.availability || {}),
         approvedPlan: data.approvedPlan || null
       };
     } catch (e) {
-      return fresh;
+      return null;
     }
   }
 
+  var saveTimer = null;
+  var saving = false;
+  var pending = false;
+  var clearLocalAfterSave = false;
+
+  function syncStatus(text) { $('sync-status').textContent = text; }
+
+  /* Changes are sent to the API shortly after they happen (several quick changes become one save). */
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+    if (!user) return;
+    pending = true;
+    syncStatus('שומר…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 500);
   }
+
+  function flush() {
+    if (saving) { saveTimer = setTimeout(flush, 300); return; }
+    if (!pending || !user) return;
+    pending = false;
+    saving = true;
+    Cloud.saveState(JSON.parse(JSON.stringify(state))).then(function () {
+      saving = false;
+      if (clearLocalAfterSave) {
+        try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+        clearLocalAfterSave = false;
+      }
+      if (!pending) syncStatus('נשמר בחשבון ✓');
+    }, function (err) {
+      saving = false;
+      if (err && err.status === 400) {
+        syncStatus('השינוי האחרון לא נשמר: הנתונים אינם תקינים.');
+        return;
+      }
+      pending = true;
+      syncStatus('השמירה נכשלה. ננסה שוב בעוד כמה שניות…');
+      saveTimer = setTimeout(flush, 5000);
+    });
+  }
+
+  window.addEventListener('beforeunload', function (e) {
+    if (pending || saving) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   function today() { return P.toISO(new Date()); }
 
@@ -402,7 +447,7 @@
   }
 
   $('sample-btn').addEventListener('click', function () {
-    if (state.tasks.length && !confirm('נתוני הדוגמה יחליפו את הנתונים הקיימים בדפדפן. להמשיך?')) return;
+    if (state.tasks.length && !confirm('נתוני הדוגמה יחליפו את הנתונים הקיימים בחשבון. להמשיך?')) return;
     replaceState(Data.fromSample(window.Studeniqu.sampleData, today()));
     dataMsg('נטענו נתוני דוגמה.');
   });
@@ -437,6 +482,123 @@
     reader.readAsText(file);
   });
 
-  renderAvailability();
-  render();
+  /* ---------- sign in / sign up (Neon Auth) ---------- */
+
+  var authMode = 'signin';
+
+  function show(view) {
+    $('loading').hidden = view !== 'loading';
+    $('auth-view').hidden = view !== 'auth';
+    $('app-view').hidden = view !== 'app';
+    $('app-toolbar').hidden = view !== 'app';
+    $('user-bar').hidden = view !== 'app';
+  }
+
+  function authError(text) {
+    $('auth-error').textContent = text;
+    $('auth-error').hidden = !text;
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    var signup = mode === 'signup';
+    $('auth-title').textContent = signup ? 'הרשמה' : 'התחברות';
+    $('auth-submit').textContent = signup ? 'יצירת חשבון' : 'התחברות';
+    $('name-field').hidden = !signup;
+    $('auth-password').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+    $('tab-signin').className = 'btn small' + (signup ? '' : ' primary');
+    $('tab-signup').className = 'btn small' + (signup ? ' primary' : '');
+    $('tab-signin').setAttribute('aria-selected', String(!signup));
+    $('tab-signup').setAttribute('aria-selected', String(signup));
+    authError('');
+  }
+
+  function enterApp(u) {
+    user = u;
+    $('user-name').textContent = u.name || u.email;
+    show('loading');
+    return Cloud.loadState().then(function (remote) {
+      var local = remote.saved ? null : readLocal();
+      var migrate = !!local && confirm('נמצאו ' + local.tasks.length +
+        ' משימות שנשמרו בדפדפן הזה לפני ההתחברות. להעביר אותן לחשבון שלך?');
+      state = migrate ? local : remote.saved ? {
+        tasks: remote.tasks,
+        availability: Object.assign({}, defaultAvailability, remote.availability || {}),
+        approvedPlan: remote.approvedPlan || null
+      } : emptyState();
+      draft = null;
+      $('draft').hidden = true;
+      resetForm();
+      dataMsg('');
+      show('app');
+      renderAvailability();
+      render();
+      syncStatus(remote.saved ? 'נטען מהחשבון ✓' : '');
+      if (migrate) {
+        clearLocalAfterSave = true;
+        save();
+      }
+    }, function () {
+      user = null;
+      show('auth');
+      authError('לא הצלחנו לטעון את הנתונים מהשרת. נסו שוב.');
+    });
+  }
+
+  $('tab-signin').addEventListener('click', function () { setAuthMode('signin'); });
+  $('tab-signup').addEventListener('click', function () { setAuthMode('signup'); });
+
+  $('auth-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('auth-email').value.trim();
+    var password = $('auth-password').value;
+    var name = $('auth-name').value.trim() || email.split('@')[0];
+    authError('');
+    $('auth-submit').disabled = true;
+    var attempt = authMode === 'signup' ? Cloud.signUp(name, email, password) : Cloud.signIn(email, password);
+    attempt.then(function (u) {
+      if (!u) {
+        authError('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.');
+        return;
+      }
+      $('auth-form').reset();
+      return enterApp(u);
+    }).catch(function (err) {
+      authError(Cloud.authMessage(err));
+    }).then(function () {
+      $('auth-submit').disabled = false;
+    });
+  });
+
+  $('signout-btn').addEventListener('click', function () {
+    if ((pending || saving) && !confirm('יש שינויים שעדיין לא נשמרו. לצאת בכל זאת?')) return;
+    clearTimeout(saveTimer);
+    pending = false;
+    Cloud.signOut().catch(function () { /* the session is cleared locally anyway */ }).then(function () {
+      user = null;
+      state = emptyState();
+      draft = null;
+      syncStatus('');
+      setAuthMode('signin');
+      show('auth');
+    });
+  });
+
+  function start() {
+    if (!Cloud.available()) {
+      show('auth');
+      $('auth-form').hidden = true;
+      $('tab-signin').parentNode.hidden = true;
+      $('auth-unavailable').hidden = false;
+      return;
+    }
+    Cloud.currentUser().then(function (u) {
+      if (u) return enterApp(u);
+      show('auth');
+    }, function () {
+      show('auth');
+    });
+  }
+
+  start();
 })();

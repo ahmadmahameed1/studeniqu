@@ -221,6 +221,23 @@
     eq(c.hoursByDay, []);
   });
 
+  test('cloud: Hebrew messages for sign-in errors', function () {
+    var C = window.Studeniqu.cloud;
+    eq(C.authMessage({ code: 'INVALID_EMAIL_OR_PASSWORD' }), 'האימייל או הסיסמה שגויים.');
+    eq(C.authMessage({ error: { code: 'USER_ALREADY_EXISTS' } }), 'כבר קיים חשבון עם האימייל הזה. אפשר להתחבר.');
+    eq(C.authMessage({ status: 429 }), 'יותר מדי ניסיונות. נסו שוב בעוד דקה.');
+    eq(C.authMessage(new TypeError('Failed to fetch')), 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.');
+    eq(C.authMessage(null), 'הפעולה נכשלה. נסו שוב.');
+  });
+
+  test('cloud: token expiry is read from the JWT', function () {
+    var C = window.Studeniqu.cloud;
+    var payload = btoa(JSON.stringify({ sub: 'u1', exp: 1800000000 })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    eq(C.tokenExpiry('h.' + payload + '.s'), 1800000000 * 1000);
+    eq(C.tokenExpiry('not-a-jwt'), 0);
+    eq(C.tokenExpiry('h.' + btoa('{"sub":"u1"}') + '.s'), 0);
+  });
+
   var failed = results.filter(function (r) { return !r.ok; }).length;
   var ul = document.getElementById('results');
   results.forEach(function (r) {
