@@ -23,6 +23,7 @@
 - **מסד נתונים:** Lakebase Postgres ב-Neon (פרויקט "students q"). הטבלאות ב-[db/schema.sql](db/schema.sql): `tasks`, `student_settings` ו-`notes`.
 - **עדכונים בזמן אמת (Neon Realtime, בטא):** השרת "חותם" שאילתה חיה של הפתקים של המשתמש ([api/notes-live.ts](api/notes-live.ts)), והדפדפן נרשם אליה. כל שורה שנוספת או נמחקת במסד הנתונים מגיעה לדפדפן מיד. המפתח הסודי של Realtime נשאר בשרת בלבד.
 - **הזדהות:** Neon Auth (אימייל וסיסמה). הדפדפן מתחבר ל-Neon Auth ומקבל אסימון (JWT) קצר-מועד.
+- **אחסון קבצים (Object Storage):** דלי פרטי בשם `documents`, למסמכים שסטודנטים ייבאו בעתיד. כרגע האפליקציה עוד לא משתמשת בו.
 - **API:** פונקציה ב-Neon Functions ([api/index.ts](api/index.ts)). היא בודקת את האסימון בכל בקשה, וכל משתמש קורא ושומר רק את הנתונים שלו.
 - הכתובות הציבוריות של ה-API ושל Neon Auth נמצאות ב-[js/config.js](js/config.js). הן אינן סודיות.
 
@@ -78,7 +79,7 @@ npm run build:realtime                      # בונה מחדש את js/vendor/n
 | `api/notes-live.ts` | השאילתה החיה של הפתקים (Realtime) |
 | `scripts/realtime-proof.ts` | בדיקה מקצה לקצה של Realtime |
 | `db/` | מבנה מסד הנתונים (`schema.sql`) וסקריפט שיוצר את הטבלאות |
-| `neon.ts` | הגדרת השירותים ב-Neon: הזדהות, Realtime ופונקציית ה-API |
+| `neon.ts` | הגדרת השירותים ב-Neon: הזדהות, אחסון קבצים, Realtime ופונקציית ה-API |
 | `data/` | נתוני דוגמה, מבנה הנתונים (`schema.json`) והסבר ([data/README.md](data/README.md)) |
 | `tests/` | בדיקות שרצות בדפדפן |
 | `docs/SPEC.md` | מסמך האפיון (1 בנובמבר 2026) |
