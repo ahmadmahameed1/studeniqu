@@ -77,6 +77,19 @@
       <p class="muted small">מאפיין ניסיוני: הגרפים מחושבים מהנתונים שלך ועשויים להשתנות.</p>
     </section>
 
+    <section class="card notes-card" aria-labelledby="notes-title">
+      <div class="charts-head">
+        <h2 id="notes-title">פתקים חיים <span class="badge experimental">Realtime</span></h2>
+        <span id="notes-status" class="muted small" role="status"></span>
+      </div>
+      <form id="note-form" class="chat-form" autocomplete="off">
+        <input id="note-input" maxlength="280" placeholder="פתק קצר, למשל: לשאול את המתרגל על שאלה 4" aria-label="פתק חדש">
+        <button type="submit" class="btn">הוספה</button>
+      </form>
+      <ul id="note-list" class="notes"></ul>
+      <p class="muted small">הרשימה מתעדכנת בזמן אמת: פתק שנוסף בטלפון או בלשונית אחרת מופיע כאן מיד, בלי רענון.</p>
+    </section>
+
     <div id="replan-banner" class="banner" hidden>
       <span id="replan-text"></span>
       <button type="button" id="replan-btn" class="btn primary">להציע תכנון מחדש</button>
@@ -148,6 +161,7 @@
   </footer>
 
   <script src="js/vendor/neon-auth.js"></script>
+  <script src="js/vendor/neon-realtime.js"></script>
   <script src="js/config.js"></script>
   <script src="js/planner.js"></script>
   <script src="js/chat.js"></script>
