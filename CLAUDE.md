@@ -28,7 +28,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `js/vendor/neon-realtime.js`: the `@neon/realtime/client` SDK bundled as `window.NeonRealtime` by `npm run build:realtime`; do not edit by hand. The public Realtime URL is in `js/config.js`. The live notes card in `app.js` subscribes with the sealed query and renews it 10 s before it expires.
 - `scripts/realtime-proof.ts`: `npm run realtime:proof` seals the query for a throwaway user, subscribes with the client SDK, inserts and deletes a real row, and checks the subscriber sees both. Cleans up after itself.
 - `db/schema.sql` + `db/migrate.mjs`: tables `tasks`, `student_settings` and `notes` (primary key `id`, no row-level security, as Realtime requires). `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
-- `neon.ts`: declares `auth: true` and the `api` function. Deploy with `npm run deploy` (`neon deploy --env .env.local`).
+- `neon.ts`: declares `auth: true`, the private Object Storage bucket `documents` (for future document import; unused so far), Realtime, and the `api` function. Deploy with `npm run deploy` (`neon deploy --env .env.local`).
 - `tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers.
 
 ## Code conventions

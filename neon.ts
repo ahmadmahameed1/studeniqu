@@ -1,9 +1,14 @@
-// Neon infrastructure for STUDENIQU: Lakebase Postgres (always on), Neon Auth, Realtime (beta), and the API function.
+// Neon infrastructure for STUDENIQU: Lakebase Postgres (always on), Neon Auth, Object Storage, Realtime (beta), and the API function.
 // Apply with: npm run deploy   (= neon deploy --env .env.local)
 import { defineConfig } from '@neon/config/v1';
 
 export default defineConfig({
   auth: true,
+  // Object Storage. Private: every read and write needs a credential (presigned URLs for the browser).
+  // For documents students import later; nothing uses it yet.
+  buckets: {
+    documents: {},
+  },
   // Live queries. Browsers may open Realtime connections only from these origins.
   preview: {
     realtime: {
