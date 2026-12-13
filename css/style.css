@@ -183,3 +183,9 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .auth-form { display: flex; flex-direction: column; gap: 10px; }
 .auth-form .btn.primary { align-self: flex-start; }
+
+/* Live notes (Neon Realtime) */
+.notes-card { margin-bottom: 16px; }
+.notes { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.notes li { display: flex; gap: 10px; align-items: center; background: var(--chip); border-radius: 8px; padding: 6px 10px; }
+.notes .note-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }

@@ -120,7 +120,15 @@
     });
   }
 
+  /* Live notes (Neon Realtime): the API seals the signed-in user's query; writes return their txid. */
+  function sealNotes() { return api('POST', '/notes/live', {}); }
+  function addNote(id, body) { return api('POST', '/notes', { id: id, body: body }); }
+  function deleteNote(id) { return api('DELETE', '/notes/' + encodeURIComponent(id)); }
+
   S.cloud = {
+    sealNotes: sealNotes,
+    addNote: addNote,
+    deleteNote: deleteNote,
     authMessage: authMessage,
     tokenExpiry: tokenExpiry,
     available: available,

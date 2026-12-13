@@ -482,6 +482,80 @@
     reader.readAsText(file);
   });
 
+  /* ---------- live notes (Neon Realtime, beta) ---------- */
+
+  var RENEW_EARLY_MS = 10000;   // renew the sealed query 10 s before it expires (it lives about 60 s)
+  var rtClient = null;          // one Realtime client per page; subscriptions share its WebSocket
+  var notesSub = null;
+  var renewTimer = null;
+
+  function notesStatus(text) { $('notes-status').textContent = text; }
+
+  function formatTime(d) {
+    if (!(d instanceof Date)) d = new Date(d);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getDate() + '.' + (d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function renderNotes(rows) {
+    var list = $('note-list');
+    list.textContent = '';
+    (rows || []).forEach(function (n) {
+      list.appendChild(el('li', null, [
+        el('span', { class: 'note-body', text: n.body }),
+        el('span', { class: 'muted small', text: formatTime(n.created_at) }),
+        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת פתק', onclick: function () {
+          Cloud.deleteNote(n.id).catch(function () { notesStatus('המחיקה נכשלה.'); });
+        } })
+      ]));
+    });
+  }
+
+  /* Sealed queries are short-lived: fetch the same query again and renew() before expiry. */
+  function scheduleRenew(expiresAt) {
+    clearTimeout(renewTimer);
+    renewTimer = setTimeout(function renew() {
+      if (!user || !notesSub) return;
+      Cloud.sealNotes().then(function (next) {
+        scheduleRenew(next.expiresAt);
+        notesSub.renew(next).catch(function () { clearTimeout(renewTimer); });
+      }, function (err) {
+        if (err && err.status === 401) return;          // signed out: stop renewing
+        renewTimer = setTimeout(renew, 1000);
+      });
+    }, Math.max(0, expiresAt - Date.now() - RENEW_EARLY_MS));
+  }
+
+  function startNotes() {
+    if (!window.NeonRealtime || notesSub) return;
+    notesStatus('מתחבר…');
+    Cloud.sealNotes().then(function (sealed) {
+      rtClient = rtClient || window.NeonRealtime.createRealtimeClient({ url: window.Studeniqu.config.realtimeUrl });
+      notesSub = rtClient.subscribe(sealed);
+      notesSub.onChange(function (snap) {
+        var s = snap.status;
+        notesStatus(s === 'live' ? 'מחובר · מתעדכן בזמן אמת' : s === 'stale' ? 'מתעדכן…' :
+          s === 'error' ? 'העדכונים החיים נעצרו. רעננו את הדף.' : s === 'closed' ? '' : 'מתחבר…');
+        if (snap.data) renderNotes(snap.data);
+      });
+      scheduleRenew(sealed.expiresAt);
+    }, function (err) {
+      notesStatus(err && err.status === 503 ? 'Realtime עדיין לא מוגדר בשרת.' : 'לא הצלחנו להתחבר לעדכונים החיים.');
+    });
+  }
+
+  $('note-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var body = $('note-input').value.trim();
+    if (!body || !user) return;
+    $('note-input').value = '';
+    // No local copy: the note appears through the live query once the write commits.
+    Cloud.addNote(crypto.randomUUID(), body).catch(function () {
+      notesStatus('הפתק לא נשמר. נסו שוב.');
+      $('note-input').value = body;
+    });
+  });
+
   /* ---------- sign in / sign up (Neon Auth) ---------- */
 
   var authMode = 'signin';
@@ -534,6 +608,7 @@
       renderAvailability();
       render();
       syncStatus(remote.saved ? 'נטען מהחשבון ✓' : '');
+      startNotes();
       if (migrate) {
         clearLocalAfterSave = true;
         save();
@@ -574,13 +649,10 @@
     if ((pending || saving) && !confirm('יש שינויים שעדיין לא נשמרו. לצאת בכל זאת?')) return;
     clearTimeout(saveTimer);
     pending = false;
+    clearTimeout(renewTimer);
+    // A full page load drops the Realtime client and the previous user's rows.
     Cloud.signOut().catch(function () { /* the session is cleared locally anyway */ }).then(function () {
-      user = null;
-      state = emptyState();
-      draft = null;
-      syncStatus('');
-      setAuthMode('signin');
-      show('auth');
+      window.location.reload();
     });
   });
 

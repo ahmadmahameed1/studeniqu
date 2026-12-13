@@ -5,12 +5,17 @@ import { cors } from 'hono/cors';
 import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { attachDatabasePool } from '@neon/functions';
+import { createNotesRealtime, notesQuery } from './notes-live.ts';
 
 // Neon injects these into the function at runtime.
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 attachDatabasePool(pool);
 const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL!));
 const issuer = new URL(process.env.NEON_AUTH_BASE_URL!).origin;
+// The Realtime secret seals live queries. Passed in as REALTIME_SECRET (see neon.ts); never sent to the browser.
+const realtimeSecret = process.env.NEON_REALTIME_SECRET ?? process.env.REALTIME_SECRET;
+const realtime = realtimeSecret ? createNotesRealtime(realtimeSecret) : null;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Sites allowed to call the API from a browser.
 const ALLOWED_ORIGINS = [
@@ -97,16 +102,16 @@ app.use(
   '*',
   cors({
     origin: (origin) => (ALLOWED_ORIGINS.includes(origin) ? origin : null),
-    allowMethods: ['GET', 'PUT', 'OPTIONS'],
+    allowMethods: ['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
     maxAge: 600,
   })
 );
 
-app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-api' }));
+app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-api', realtime: Boolean(realtime) }));
 
 // Verify the Neon Auth token before any data route.
-app.use('/state', async (c, next) => {
+const requireUser = async (c: any, next: () => Promise<void>) => {
   const header = c.req.header('authorization') ?? '';
   if (!header.toLowerCase().startsWith('bearer ')) return c.json({ error: 'unauthorized' }, 401);
   try {
@@ -117,6 +122,48 @@ app.use('/state', async (c, next) => {
     return c.json({ error: 'unauthorized' }, 401);
   }
   await next();
+};
+app.use('/state', requireUser);
+app.use('/notes', requireUser);
+app.use('/notes/*', requireUser);
+
+// Seal the signed-in user's notes query. The client subscribes with it and renews it before it expires (60 s).
+app.post('/notes/live', async (c) => {
+  if (!realtime) return c.json({ error: 'realtime is not configured' }, 503);
+  return c.json(await realtime.seal({ query: notesQuery(c.get('userId')) }));
+});
+
+// Add a note. One statement, and it returns its transaction id so the client can wait for it to arrive live.
+app.post('/notes', async (c) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Body must be valid JSON.' }, 400);
+  }
+  const text = str(body?.body, 280);
+  const id = typeof body?.id === 'string' && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
+  if (!text) return c.json({ error: 'body is required.' }, 400);
+  const { rows } = await pool.query(
+    `insert into notes (id, user_id, body) values ($1, $2, $3)
+     on conflict (id) do nothing
+     returning id, pg_current_xact_id()::text as txid`,
+    [id, c.get('userId'), text]
+  );
+  if (!rows[0]) return c.json({ error: 'A note with this id already exists.' }, 409);
+  return c.json({ kind: 'committed', id: rows[0].id, txid: rows[0].txid }, 201);
+});
+
+// Delete one of the user's own notes.
+app.delete('/notes/:id', async (c) => {
+  const id = c.req.param('id');
+  if (!UUID_RE.test(id)) return c.json({ error: 'not found' }, 404);
+  const { rows } = await pool.query(
+    'delete from notes where id = $1 and user_id = $2 returning pg_current_xact_id()::text as txid',
+    [id, c.get('userId')]
+  );
+  if (!rows[0]) return c.json({ error: 'not found' }, 404);
+  return c.json({ kind: 'committed', txid: rows[0].txid });
 });
 
 app.get('/state', async (c) => {

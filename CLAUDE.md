@@ -24,7 +24,10 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `js/config.js`: public Neon Auth and API URLs (not secrets).
 - `js/vendor/neon-auth.js`: `@neon/auth` bundled as a classic script exposing `window.NeonAuth`. Built by `npm run build:auth` from `scripts/neon-auth-entry.mjs`; do not edit by hand.
 - `api/index.ts`: Hono API on Neon Functions. `GET /state` and `PUT /state` verify the Neon Auth JWT (JWKS + issuer) and only touch rows with that user's `user_id`. Validation mirrors `js/data.js` `parseImport`. CORS allows only the GitHub Pages origin and `localhost:8765`.
-- `db/schema.sql` + `db/migrate.mjs`: tables `tasks` and `student_settings`. `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
+- `api/notes-live.ts` (Neon Realtime, beta): the `notesQuery(userId)` live query (`rawSql`) and `createNotesRealtime`. `api/index.ts` seals it at `POST /notes/live` and writes notes at `POST /notes` and `DELETE /notes/:id`, returning each write's `txid`. The secret reaches the function as `REALTIME_SECRET` (declared in `neon.ts`) and never goes to the browser.
+- `js/vendor/neon-realtime.js`: the `@neon/realtime/client` SDK bundled as `window.NeonRealtime` by `npm run build:realtime`; do not edit by hand. The public Realtime URL is in `js/config.js`. The live notes card in `app.js` subscribes with the sealed query and renews it 10 s before it expires.
+- `scripts/realtime-proof.ts`: `npm run realtime:proof` seals the query for a throwaway user, subscribes with the client SDK, inserts and deletes a real row, and checks the subscriber sees both. Cleans up after itself.
+- `db/schema.sql` + `db/migrate.mjs`: tables `tasks`, `student_settings` and `notes` (primary key `id`, no row-level security, as Realtime requires). `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
 - `neon.ts`: declares `auth: true` and the `api` function. Deploy with `npm run deploy` (`neon deploy --env .env.local`).
 - `tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers.
 

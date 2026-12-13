@@ -20,7 +20,8 @@
 
 ### מסד הנתונים וההזדהות (Neon)
 
-- **מסד נתונים:** Lakebase Postgres ב-Neon (פרויקט "students q"). הטבלאות ב-[db/schema.sql](db/schema.sql): `tasks` ו-`student_settings`.
+- **מסד נתונים:** Lakebase Postgres ב-Neon (פרויקט "students q"). הטבלאות ב-[db/schema.sql](db/schema.sql): `tasks`, `student_settings` ו-`notes`.
+- **עדכונים בזמן אמת (Neon Realtime, בטא):** השרת "חותם" שאילתה חיה של הפתקים של המשתמש ([api/notes-live.ts](api/notes-live.ts)), והדפדפן נרשם אליה. כל שורה שנוספת או נמחקת במסד הנתונים מגיעה לדפדפן מיד. המפתח הסודי של Realtime נשאר בשרת בלבד.
 - **הזדהות:** Neon Auth (אימייל וסיסמה). הדפדפן מתחבר ל-Neon Auth ומקבל אסימון (JWT) קצר-מועד.
 - **API:** פונקציה ב-Neon Functions ([api/index.ts](api/index.ts)). היא בודקת את האסימון בכל בקשה, וכל משתמש קורא ושומר רק את הנתונים שלו.
 - הכתובות הציבוריות של ה-API ושל Neon Auth נמצאות ב-[js/config.js](js/config.js). הן אינן סודיות.
@@ -33,6 +34,9 @@ neon link --project-id shiny-dew-66514721   # יוצר .env.local עם DATABASE_
 npm run db:migrate                          # יוצר את הטבלאות (בטוח להריץ שוב)
 npm run deploy                              # פורס את ה-API ל-Neon
 npm run build:auth                          # בונה מחדש את js/vendor/neon-auth.js (רק אחרי עדכון @neon/auth)
+neon env pull --service postgres --service realtime   # מוסיף ל-.env.local את NEON_REALTIME_URL ו-NEON_REALTIME_SECRET
+npm run realtime:proof                      # הוכחה: נרשם לשאילתה חיה, מוסיף שורה אמיתית ובודק שהיא הגיעה
+npm run build:realtime                      # בונה מחדש את js/vendor/neon-realtime.js (רק אחרי עדכון @neon/realtime)
 ```
 
 אסור להעלות ל-git את `.env.local` או כל מפתח אחר: הרפו ציבורי.
@@ -51,6 +55,7 @@ npm run build:auth                          # בונה מחדש את js/vendor/n
 - **סיכום:** משימות להיום, משימות באיחור, שעות בתוכנית המאושרת.
 - **חשבון:** הרשמה, התחברות ויציאה (אימייל וסיסמה). הנתונים נשמרים במסד הנתונים מיד אחרי כל שינוי, ומוצג מצב השמירה. בהתחברות הראשונה, אם נשארו בדפדפן נתונים מגרסה קודמת, האפליקציה מציעה להעביר אותם לחשבון.
 - **נתונים:** טעינת נתוני דוגמה בלחיצה, ייצוא כל הנתונים לקובץ JSON וייבוא שלהם בחזרה.
+- **פתקים חיים (Realtime, ניסיוני):** פתקים קצרים שמתעדכנים בזמן אמת בכל המכשירים והלשוניות שבהם המשתמש מחובר, בלי רענון.
 - **גרפים (ניסיוני):** שעות מתוכננות לפי יום מול שעות פנויות, משימות לפי סטטוס, ושעות שנותרו לפי קורס. אפשר להסתיר את הגרפים או להציג אותם כטבלה.
 
 **חשוב:** סוכן התכנון בגרסה הזו הוא אלגוריתם מקומי ולא מודל AI. פרטים ב-[docs/PLAN.md](docs/PLAN.md).
@@ -68,9 +73,12 @@ npm run build:auth                          # בונה מחדש את js/vendor/n
 | `js/cloud.js` | התחברות ל-Neon Auth וקריאה ל-API |
 | `js/config.js` | הכתובות הציבוריות של ה-API ושל Neon Auth |
 | `js/vendor/neon-auth.js` | ספריית Neon Auth לדפדפן (נבנית עם `npm run build:auth`) |
+| `js/vendor/neon-realtime.js` | ספריית Neon Realtime לדפדפן (נבנית עם `npm run build:realtime`) |
 | `api/index.ts` | ה-API ב-Neon Functions |
+| `api/notes-live.ts` | השאילתה החיה של הפתקים (Realtime) |
+| `scripts/realtime-proof.ts` | בדיקה מקצה לקצה של Realtime |
 | `db/` | מבנה מסד הנתונים (`schema.sql`) וסקריפט שיוצר את הטבלאות |
-| `neon.ts` | הגדרת השירותים ב-Neon: הזדהות ופונקציית ה-API |
+| `neon.ts` | הגדרת השירותים ב-Neon: הזדהות, Realtime ופונקציית ה-API |
 | `data/` | נתוני דוגמה, מבנה הנתונים (`schema.json`) והסבר ([data/README.md](data/README.md)) |
 | `tests/` | בדיקות שרצות בדפדפן |
 | `docs/SPEC.md` | מסמך האפיון (1 בנובמבר 2026) |
