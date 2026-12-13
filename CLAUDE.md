@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 STUDENIQU is an academic project (team: Ahmad Mahameed, Adyan Nujidat, Gizal Gudi): an app that helps university and college students manage academic tasks and deadlines and get an AI-proposed daily or weekly study plan that the student approves.
 
-Current stage: first working version of the two core capabilities (tasks and study planning). Static site, no build step and no dependencies.
+Current stage: first working version of the two core capabilities (tasks and study planning), with sign-up/sign-in and data saved per user in a database. The web app is a static site with no build step; the backend runs on Neon (project "students q", `shiny-dew-66514721`, region aws-eu-central-1): Lakebase Postgres, Neon Auth (email and password) and one Neon Function (the API).
 
 ## Repository layout
 
@@ -19,13 +19,21 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `js/data.js`: pure data functions (`fromSample`, `toExport`, `parseImport`). Imports are validated against the shape in `data/schema.json`.
 - `data/`: `sample-data.js` (sample student data, dates relative to today), `schema.json` (export/import format), `README.md` (data model in Hebrew). Keep all three in sync when the data model changes.
 - `js/charts.js` (experimental): pure `chartData` plus inline-SVG rendering with a table view. Single-series bars in `--series-1`; text uses text colors, not the series color. Show/table preferences in `localStorage` key `studeniqu.chartsPrefs`.
-- `js/app.js`: state, `localStorage` persistence (key `studeniqu.v1`) and rendering.
-- `tests/tests.html` + `tests/planner.test.js`: browser tests for planner and chat.
+- `js/app.js`: state, sign-in screen, debounced saving to the API, and rendering. The old `localStorage` key `studeniqu.v1` is only read once after sign-in, to offer moving that data into the account.
+- `js/cloud.js`: Neon Auth client (`signIn`, `signUp`, `signOut`, `currentUser`) and API calls (`loadState`, `saveState`) with a cached short-lived JWT. Pure helpers `authMessage` and `tokenExpiry` are tested.
+- `js/config.js`: public Neon Auth and API URLs (not secrets).
+- `js/vendor/neon-auth.js`: `@neon/auth` bundled as a classic script exposing `window.NeonAuth`. Built by `npm run build:auth` from `scripts/neon-auth-entry.mjs`; do not edit by hand.
+- `api/index.ts`: Hono API on Neon Functions. `GET /state` and `PUT /state` verify the Neon Auth JWT (JWKS + issuer) and only touch rows with that user's `user_id`. Validation mirrors `js/data.js` `parseImport`. CORS allows only the GitHub Pages origin and `localhost:8765`.
+- `db/schema.sql` + `db/migrate.mjs`: tables `tasks` and `student_settings`. `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
+- `neon.ts`: declares `auth: true` and the `api` function. Deploy with `npm run deploy` (`neon deploy --env .env.local`).
+- `tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers.
 
 ## Code conventions
 
-- Plain ES5-style classic scripts sharing the `window.Studeniqu` namespace, so `index.html` opens straight from disk (ES modules would not load over `file://`).
+- Plain ES5-style classic scripts sharing the `window.Studeniqu` namespace; no build step for the web app. Sign-in needs an http(s) origin, so run the app from `http://localhost:8765` (or GitHub Pages), not `file://`.
+- `.env.local` (written by `neon link`) holds `DATABASE_URL` and is gitignored. Never commit it or any key.
 - Keep planning and chat logic pure and covered by tests; keep DOM code in `app.js`.
+- When the data model changes, update `js/data.js`, `data/schema.json`, `data/README.md`, `db/schema.sql` and the validation in `api/index.ts` together.
 - Build DOM with `textContent`, never `innerHTML` with user data.
 - The planner is a local algorithm, not an AI model. Never commit API keys; the repo is public.
 
