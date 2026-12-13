@@ -1,0 +1,25 @@
+-- STUDENIQU database schema (Lakebase Postgres on Neon).
+-- Applied by `npm run db:migrate`. Every statement is safe to run again.
+-- user_id is the Neon Auth user id (the "sub" of the sign-in token).
+-- Each statement ends with a semicolon at the end of a line.
+
+create table if not exists tasks (
+  user_id    text        not null,
+  id         text        not null check (char_length(id) between 1 and 64),
+  title      text        not null check (char_length(title) between 1 and 120),
+  course     text        not null default '' check (char_length(course) <= 80),
+  due        date        not null,
+  est_hours  numeric(5,2) check (est_hours is null or (est_hours >= 0 and est_hours <= 200)),
+  status     text        not null default 'todo' check (status in ('todo', 'doing', 'done')),
+  subtasks   jsonb       not null default '[]'::jsonb check (jsonb_typeof(subtasks) = 'array'),
+  position   integer     not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create table if not exists student_settings (
+  user_id       text        primary key,
+  availability  jsonb       not null check (jsonb_typeof(availability) = 'object'),
+  approved_plan jsonb       check (approved_plan is null or jsonb_typeof(approved_plan) = 'object'),
+  updated_at    timestamptz not null default now()
+);
