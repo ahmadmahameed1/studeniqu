@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "db:migrate": "node --env-file=.env.local db/migrate.mjs",
+    "build:realtime": "esbuild scripts/neon-realtime-entry.mjs --bundle --format=iife --minify --target=es2020 --legal-comments=eof --outfile=js/vendor/neon-realtime.js",
+    "realtime:proof": "node --env-file=.env.local scripts/realtime-proof.ts",
     "build:auth": "esbuild scripts/neon-auth-entry.mjs --bundle --format=iife --minify --target=es2020 --legal-comments=eof --outfile=js/vendor/neon-auth.js",
     "dev:api": "neon dev",
     "deploy": "neon deploy --env .env.local"
@@ -13,6 +15,7 @@
     "@neon/config": "^1.14.20",
     "@neon/env": "^2.1.23",
     "@neon/functions": "^0.11.0",
+    "@neon/realtime": "^0.2.3",
     "hono": "^4.13.26",
     "jose": "^6.3.1",
     "pg": "^8.23.1"

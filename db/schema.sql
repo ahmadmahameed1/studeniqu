@@ -23,3 +23,14 @@ create table if not exists student_settings (
   approved_plan jsonb       check (approved_plan is null or jsonb_typeof(approved_plan) = 'object'),
   updated_at    timestamptz not null default now()
 );
+
+-- Short notes shown as a live list (Neon Realtime). The primary key gives the stable replica identity
+-- Realtime needs; row-level security stays off because Realtime rejects it (the sealed query filters by user).
+create table if not exists notes (
+  id         uuid        primary key,
+  user_id    text        not null,
+  body       text        not null check (char_length(body) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notes_user_created on notes (user_id, created_at desc);
