@@ -13,7 +13,7 @@
 
 ## איפה הנתונים נשמרים
 
-הנתונים נשמרים בחשבון של כל סטודנט, במסד נתונים Postgres ב-Neon, דרך ה-API (`api/index.ts`). מבנה הטבלאות נמצא ב-[db/schema.sql](../db/schema.sql):
+הנתונים נשמרים בחשבון של כל סטודנט, במסד נתונים Postgres ב-Neon, דרך ה-API (`backend/src/app.ts`). מבנה הטבלאות נמצא ב-[backend/db/schema.sql](../../backend/db/schema.sql):
 
 | טבלה | מה נשמר בה |
 |---|---|

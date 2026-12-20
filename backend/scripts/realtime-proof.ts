@@ -3,7 +3,7 @@
 // Uses a throwaway user id and deletes its rows at the end. Prints no secrets.
 import { createRealtimeClient, type LiveQueryState } from '@neon/realtime/client';
 import { neon } from '@neondatabase/serverless';
-import { createNotesRealtime, notesQuery, type Note } from '../api/notes-live.ts';
+import { createNotesRealtime, notesQuery, type Note } from '../src/notes-live.ts';
 
 const { DATABASE_URL, NEON_REALTIME_URL, NEON_REALTIME_SECRET } = process.env;
 if (!DATABASE_URL || !NEON_REALTIME_URL || !NEON_REALTIME_SECRET) {
