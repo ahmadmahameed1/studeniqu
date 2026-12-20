@@ -1,0 +1,18 @@
+{
+  "name": "studeniqu-frontend",
+  "private": true,
+  "description": "STUDENIQU web app: static HTML/CSS/JS (no build) and a small Node server that serves it.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --env-file-if-exists=.env.local server.mjs",
+    "build:auth": "esbuild scripts/neon-auth-entry.mjs --bundle --format=iife --minify --target=es2020 --legal-comments=eof --outfile=js/vendor/neon-auth.js",
+    "build:realtime": "esbuild scripts/neon-realtime-entry.mjs --bundle --format=iife --minify --target=es2020 --legal-comments=eof --outfile=js/vendor/neon-realtime.js"
+  },
+  "devDependencies": {
+    "@neon/auth": "^0.8.2",
+    "@neon/realtime": "^0.2.3",
+    "esbuild-wasm": "^0.28.2"
+  }
+}

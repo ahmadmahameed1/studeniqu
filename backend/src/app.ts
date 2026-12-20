@@ -1,28 +1,30 @@
-// STUDENIQU API on Neon Functions.
+// STUDENIQU API (Hono). Started by server.ts; runs as the backend service on Railway.
 // Every data route requires a Neon Auth sign-in token (JWT) and only touches the signed-in user's rows.
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { attachDatabasePool } from '@neon/functions';
 import { createNotesRealtime, notesQuery } from './notes-live.ts';
 
-// Neon injects these into the function at runtime.
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-attachDatabasePool(pool);
+// Set per environment on Railway, and in .env.local for local work. Fail at start, not on the first request.
+for (const name of ['DATABASE_URL', 'NEON_AUTH_BASE_URL', 'NEON_AUTH_JWKS_URL']) {
+  if (!process.env[name]) throw new Error(`${name} is not set`);
+}
+export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 10_000 });
+// Neon closes idle connections when it scales to zero; without a listener that would crash the process.
+pool.on('error', (e) => console.error('idle database connection closed:', e.message));
 const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL!));
 const issuer = new URL(process.env.NEON_AUTH_BASE_URL!).origin;
-// The Realtime secret seals live queries. Passed in as REALTIME_SECRET (see neon.ts); never sent to the browser.
-const realtimeSecret = process.env.NEON_REALTIME_SECRET ?? process.env.REALTIME_SECRET;
+// The Realtime secret seals live queries; never sent to the browser.
+const realtimeSecret = process.env.NEON_REALTIME_SECRET;
 const realtime = realtimeSecret ? createNotesRealtime(realtimeSecret) : null;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Sites allowed to call the API from a browser.
-const ALLOWED_ORIGINS = [
-  'https://ahmadmahameed1.github.io',
-  'http://localhost:8765',
-  'http://127.0.0.1:8765',
-];
+// Sites allowed to call the API from a browser: comma-separated ALLOWED_ORIGINS, or the local frontend.
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:8765,http://127.0.0.1:8765')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const STATUSES = ['todo', 'doing', 'done'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,7 +49,7 @@ function str(v: unknown, max: number): string {
   return typeof v === 'string' ? v.trim().slice(0, max) : '';
 }
 
-// Same rules as js/data.js parseImport, so the database only holds valid data.
+// Same rules as frontend/js/data.js parseImport, so the database only holds valid data.
 function validateState(body: any): State {
   if (!body || typeof body !== 'object') throw new BadRequest('Body must be a JSON object.');
   if (!Array.isArray(body.tasks)) throw new BadRequest('tasks must be an array.');
@@ -108,7 +110,18 @@ app.use(
   })
 );
 
-app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-api', realtime: Boolean(realtime) }));
+app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-backend', realtime: Boolean(realtime) }));
+
+// Railway checks this before it switches traffic to a new deployment: the database must answer too.
+app.get('/health', async (c) => {
+  try {
+    await pool.query('select 1 from tasks limit 1');
+    return c.json({ ok: true, database: true });
+  } catch (e) {
+    console.error('health check failed:', (e as Error).message);
+    return c.json({ ok: false, database: false }, 503);
+  }
+});
 
 // Verify the Neon Auth token before any data route.
 const requireUser = async (c: any, next: () => Promise<void>) => {

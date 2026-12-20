@@ -62,12 +62,20 @@
 
 בהמשך לבקשת המרצה, חיברנו את האפליקציה למסד נתונים והוספנו הרשמה והתחברות. האפיון (סעיף 7) משאיר את ספקי ההזדהות והאחסון פתוחים; הבחירה ב-Neon היא החלטת מימוש לגרסה הזו.
 
-- **מסד נתונים:** Lakebase Postgres ב-Neon. טבלאות `tasks` ו-`student_settings` ([db/schema.sql](../db/schema.sql)).
+- **מסד נתונים:** Lakebase Postgres ב-Neon. טבלאות `tasks` ו-`student_settings` ([backend/db/schema.sql](../backend/db/schema.sql)).
 - **הזדהות:** Neon Auth עם אימייל וסיסמה (בלי אימות אימייל בשלב זה). התחברות עם חשבונות קיימים (Google וכו׳) עדיין לא נבנתה.
-- **API:** פונקציה ב-Neon Functions ([api/index.ts](../api/index.ts)) עם `GET /state` ו-`PUT /state`. כל בקשה חייבת אסימון התחברות, וכל סטודנט ניגש רק לנתונים שלו.
-- **האתר נשאר סטטי:** בלי שלב בנייה. ספריית Neon Auth נבנתה פעם אחת לקובץ אחד (`js/vendor/neon-auth.js`).
+- **API:** שרת Hono ([backend/src/app.ts](../backend/src/app.ts)) עם `GET /state` ו-`PUT /state`. כל בקשה חייבת אסימון התחברות, וכל סטודנט ניגש רק לנתונים שלו.
+- **האתר נשאר סטטי:** בלי שלב בנייה. ספריית Neon Auth נבנתה פעם אחת לקובץ אחד (`frontend/js/vendor/neon-auth.js`).
 - **מעבר מהגרסה הקודמת:** משימות שנשמרו בדפדפן מוצעות להעברה לחשבון בהתחברות הראשונה.
 
 עדיין פתוח: איפוס סיסמה, אימות אימייל, התחברות עם חשבונות קיימים, ומדיניות שמירה ומחיקה של נתונים (סעיף 8 באפיון).
+
+## שלב 3: פיצול ל-frontend ו-backend ופריסה ל-Railway
+
+לבקשת המרצה, הקוד מחולק לשתי תיקיות, `frontend/` ו-`backend/`, ונפרס ל-Railway.
+
+- **סביבות:** `production` מחוברת לענף `main`, ו-`dev` מחוברת לענף `dev`. בכל סביבה יש service בשם `frontend` ו-service בשם `backend`.
+- **מסד נתונים:** לכל סביבה ענף Neon נפרד (`production` ו-`dev`), עם משתמשים ונתונים משלו.
+- **ה-API** עבר מ-Neon Functions ל-service `backend` ב-Railway.
 
 </div>
