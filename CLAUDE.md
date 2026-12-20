@@ -15,7 +15,8 @@ Current stage: first working version of the two core capabilities (tasks and stu
 | `production` | `main` | `production` | `frontend`, `backend` |
 | `dev` | `dev` | `dev` | `frontend`, `backend` |
 
-- Pushing a branch deploys its environment. Root directories are `frontend` and `backend`. The backend health check is `/health` (it queries the database).
+- Pushing a branch deploys its environment. Root directories are `frontend` and `backend`. The backend health check is `/health` (it queries the database). Automatic deploys need the Railway GitHub App to have access to this repository. To deploy by hand: `railway service redeploy --service <name> --environment <env> --from-source --yes`.
+- Set a branch per environment by piping JSON to `railway environment edit --environment <env>`. Do not use `railway service source connect`: it changes the branch in both environments. Automatic deploys also need a deployment trigger per service and environment; list them with `railway api` (`environment { deploymentTriggers }`) and create missing ones with the `deploymentTriggerCreate` mutation.
 - Backend variables: `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `NEON_REALTIME_SECRET`, `ALLOWED_ORIGINS`, `PORT`. Frontend variables (public URLs): `AUTH_URL`, `API_URL`, `REALTIME_URL`, `PORT`.
 - A new frontend domain must be added in three places: backend `ALLOWED_ORIGINS`, Neon Auth trusted domains (`neon neon-auth domain add`), and Realtime `allowedOrigins` in `backend/neon.ts`.
 - Schema changes: run `npm run db:migrate` on the Neon `dev` branch first, and on `production` before merging into `main`.
