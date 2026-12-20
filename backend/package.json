@@ -1,0 +1,31 @@
+{
+  "name": "studeniqu-backend",
+  "private": true,
+  "description": "STUDENIQU API (Hono on Node.js) and the Neon database schema and config.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "dev": "node --watch --env-file=.env.local src/server.ts",
+    "typecheck": "tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --skipLibCheck --allowImportingTsExtensions --types node src/server.ts",
+    "db:migrate": "node --env-file=.env.local db/migrate.mjs",
+    "realtime:proof": "node --env-file=.env.local scripts/realtime-proof.ts",
+    "neon:deploy": "neon deploy"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@neon/realtime": "^0.2.3",
+    "hono": "^4.13.26",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@neon/config": "^1.14.20",
+    "@neondatabase/serverless": "^1.2.2",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}
