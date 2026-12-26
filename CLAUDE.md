@@ -30,6 +30,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `frontend/index.html`, `css/style.css`: UI (Hebrew, RTL, light and dark).
 - `frontend/js/planner.js`: pure planning functions (`buildPlan`, `missedSessions`, date helpers). No DOM access.
 - `frontend/js/chat.js`: pure Hebrew command parser (`applyCommand`) that returns new plan options. No DOM access.
+- `frontend/js/voice.js` (experimental Voice Agent): Web Speech API wrapper (`createRecognizer`, `he-IL`) and pure `normalizeSpeech`, which turns spoken Hebrew number words into digits before "שעה/שעות" so `chat.js` understands them. No DOM access. `app.js` shows the recognized text and sends it to the chat only after the student confirms; the plan is still saved only on "אישור ושמירה". Works in Chrome and Edge (audio is processed by the browser vendor's speech service); other browsers fall back to typing.
 - `frontend/js/data.js`: pure data functions (`fromSample`, `toExport`, `parseImport`). Imports are validated against the shape in `data/schema.json`.
 - `frontend/data/`: `sample-data.js` (sample student data, dates relative to today), `schema.json` (export/import format), `README.md` (data model in Hebrew). Keep all three in sync when the data model changes.
 - `frontend/js/charts.js` (experimental): pure `chartData` plus inline-SVG rendering with a table view. Single-series bars in `--series-1`; text uses text colors, not the series color. Show/table preferences in `localStorage` key `studeniqu.chartsPrefs`.
@@ -44,7 +45,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `backend/scripts/realtime-proof.ts`: `npm run realtime:proof` seals the query for a throwaway user, subscribes with the client SDK, inserts and deletes a real row, and checks the subscriber sees both. Cleans up after itself.
 - `backend/db/schema.sql` + `backend/db/migrate.mjs`: tables `tasks`, `student_settings` and `notes` (primary key `id`, no row-level security, as Realtime requires). `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
 - `backend/neon.ts`: declares `auth: true`, the private Object Storage bucket `documents` (for future document import; unused so far) and Realtime. Apply to the checked-out Neon branch with `npm run neon:deploy`.
-- `frontend/tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers.
+- `frontend/tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers; `tests/voice.test.js` (voice, with a fake SpeechRecognition) registers into `window.STUDENIQU_EXTRA_TESTS`, which `planner.test.js` runs.
 
 ## Code conventions
 

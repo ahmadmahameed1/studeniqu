@@ -7,7 +7,19 @@
 
   /* Hebrew message for an auth error from Better Auth ({code, message, status}). Pure. */
   function authMessage(err) {
-    var code = err && (err.code || (err.error && err.error.code)) || '';
+    var code = String(err && (err.code || (err.error && err.error.code)) || '').toUpperCase();
+    // The Neon Auth client reports some errors with its own lowercase codes.
+    var alias = {
+      INVALID_CREDENTIALS: 'INVALID_EMAIL_OR_PASSWORD',
+      USER_ALREADY_REGISTERED: 'USER_ALREADY_EXISTS',
+      EMAIL_EXISTS: 'USER_ALREADY_EXISTS',
+      WEAK_PASSWORD: 'PASSWORD_TOO_SHORT',
+      EMAIL_ADDRESS_INVALID: 'INVALID_EMAIL',
+      EMAIL_NOT_CONFIRMED: 'EMAIL_NOT_VERIFIED',
+      OVER_REQUEST_RATE_LIMIT: 'RATE_LIMIT'
+    };
+    if (alias[code]) code = alias[code];
+    if (code === 'RATE_LIMIT') return 'יותר מדי ניסיונות. נסו שוב בעוד דקה.';
     var map = {
       INVALID_EMAIL_OR_PASSWORD: 'האימייל או הסיסמה שגויים.',
       USER_ALREADY_EXISTS: 'כבר קיים חשבון עם האימייל הזה. אפשר להתחבר.',
@@ -15,13 +27,41 @@
       PASSWORD_TOO_SHORT: 'הסיסמה קצרה מדי (לפחות 8 תווים).',
       PASSWORD_TOO_LONG: 'הסיסמה ארוכה מדי.',
       INVALID_EMAIL: 'כתובת האימייל אינה תקינה.',
-      EMAIL_NOT_VERIFIED: 'צריך לאמת את כתובת האימייל לפני ההתחברות.'
+      EMAIL_NOT_VERIFIED: 'צריך לאמת את כתובת האימייל לפני ההתחברות.',
+      PASSWORD_COMPROMISED: 'הסיסמה הזו נמצאה בדליפות מידע ידועות. בחרו סיסמה אחרת.',
+      INVALID_ORIGIN: 'שירות ההתחברות לא מאשר את הכתובת שממנה נפתח האתר. פתחו את האתר מ-http://localhost:8765 או מהאתר המפורסם.',
+      FAILED_TO_CREATE_USER: 'לא הצלחנו ליצור את החשבון. נסו שוב בעוד רגע.'
     };
     if (map[code]) return map[code];
+    var message = String(err && (err.message || (err.error && err.error.message)) || '');
+    if (code === 'VALIDATION_ERROR') {
+      if (/email/i.test(message)) return map.INVALID_EMAIL;
+      if (/password/i.test(message)) return 'הסיסמה אינה תקינה (לפחות 8 תווים).';
+      return 'חלק מהפרטים אינם תקינים. בדקו את השם, האימייל והסיסמה.';
+    }
     var status = err && (err.status || (err.error && err.error.status));
     if (status === 429) return 'יותר מדי ניסיונות. נסו שוב בעוד דקה.';
     if (err instanceof TypeError) return 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.';
-    return 'הפעולה נכשלה. נסו שוב.';
+    // Unknown error: show the service's own reason, so it can be reported and fixed.
+    return 'הפעולה נכשלה' + (code || message ? ' (' + (code || message).slice(0, 120) + ')' : '') + '. נסו שוב.';
+  }
+
+  /* Hebrew message for a failure while loading the account's data after sign-in. Pure.
+     Each case names the step that failed, so the cause can be reported and fixed. */
+  function loadMessage(err) {
+    var base = 'לא הצלחנו לטעון את הנתונים מהשרת. ';
+    if (err && err.code === 'NO_TOKEN') {
+      return base + 'שירות ההתחברות לא החזיר אסימון (NO_TOKEN). ייתכן שהדפדפן חוסם עוגיות של צד שלישי: ' +
+        'ב-Chrome פתחו את סמל העין או המנעול שליד הכתובת ואפשרו עוגיות של צד שלישי לאתר הזה, ורעננו.';
+    }
+    if (err instanceof TypeError) {
+      return base + 'אין חיבור לשרת (רשת או CORS). בדקו שהאתר נפתח מ-http://localhost:8765 ושיש חיבור לאינטרנט.';
+    }
+    var status = err && err.status;
+    if (status === 401 || status === 403) return base + 'השרת לא אישר את ההתחברות (API ' + status + '). התנתקו והתחברו שוב.';
+    if (status >= 500) return base + 'שגיאה בשרת או במסד הנתונים (API ' + status + '). נסו שוב בעוד רגע.';
+    if (status) return base + '(API ' + status + ') נסו שוב.';
+    return base + 'נסו שוב' + (err && err.message ? ' (' + String(err.message).slice(0, 120) + ')' : '') + '.';
   }
 
   /* Expiry time (ms) from a JWT's "exp" claim, or 0 if it can't be read. Pure. */
@@ -81,8 +121,12 @@
   function getToken() {
     if (token && Date.now() < tokenExp - 60000) return Promise.resolve(token);
     return auth().token().then(function (res) {
-      var data = unwrap(res);
-      if (!data || !data.token) throw new Error('no token');
+      var data = res && res.error ? null : unwrap(res);
+      if (!data || !data.token) {
+        var e = new Error('no token');
+        e.code = 'NO_TOKEN';
+        throw e;
+      }
       token = data.token;
       tokenExp = tokenExpiry(token);
       return token;
@@ -130,6 +174,7 @@
     addNote: addNote,
     deleteNote: deleteNote,
     authMessage: authMessage,
+    loadMessage: loadMessage,
     tokenExpiry: tokenExpiry,
     available: available,
     currentUser: currentUser,

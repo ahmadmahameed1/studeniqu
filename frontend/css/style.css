@@ -121,7 +121,16 @@ input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .msg.user { align-self: flex-start; background: var(--primary); color: var(--primary-text); }
 .msg.bot { align-self: flex-end; background: var(--chip); }
 .chat-form { display: flex; gap: 8px; }
-.chat-form input { flex: 1; }
+.chat-form input { flex: 1; min-width: 0; }
+.voice-btn { display: inline-flex; align-items: center; gap: 6px; }
+.voice-btn[aria-pressed="true"] { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.voice-btn[aria-pressed="true"] svg { animation: voice-pulse 1s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .voice-btn[aria-pressed="true"] svg { animation: none; } }
+.voice-status { font-size: .85rem; margin: 6px 0 0; }
+.voice-confirm { display: flex; flex-direction: column; gap: 4px; }
+.voice-confirm .form-actions { margin-top: 4px; flex-wrap: wrap; }
+.btn.attention { box-shadow: 0 0 0 3px var(--warn); }
 
 /* ---------- charts (experimental) ---------- */
 :root {
