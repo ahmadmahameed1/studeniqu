@@ -460,6 +460,19 @@
     $('stat-today').textContent = open.filter(function (t) { return t.due === t0; }).length;
     $('stat-overdue').textContent = open.filter(function (t) { return P.isOverdue(t, t0); }).length;
     $('stat-hours').textContent = state.approvedPlan ? state.approvedPlan.totalPlanned : 0;
+    renderMotivation(t0);
+  }
+
+  /* Motivation card: today's quote and how many tasks are done. */
+  function renderMotivation(t0) {
+    var M = window.Studeniqu.motivation;
+    var p = M.progress(state.tasks);
+    $('motivation-quote').textContent = M.quoteFor(t0);
+    $('motivation-line').textContent = p.line;
+    $('motivation-percent').textContent = p.percent + '%';
+    $('motivation-count').textContent = p.done + ' מתוך ' + p.total + ' משימות הושלמו';
+    $('motivation-ring').style.setProperty('--pct', p.percent);
+    $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
 
   /* Experimental charts: shown/hidden and table view are per-browser preferences. */
