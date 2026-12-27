@@ -134,14 +134,15 @@
 
   function findTask(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
 
+  /* Tasks in the order chosen in "מיון לפי" (not saved). Done tasks always go last. */
   function sortedTasks() {
-    var t0 = today();
-    return state.tasks.slice().sort(function (a, b) {
-      var ad = a.status === 'done', bd = b.status === 'done';
-      if (ad !== bd) return ad ? 1 : -1;
-      var ao = P.isOverdue(a, t0), bo = P.isOverdue(b, t0);
-      if (ao !== bo) return ao ? -1 : 1;
-      return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours);
+  }
+
+  function renderSortOptions() {
+    var select = $('task-sort');
+    window.Studeniqu.search.SORT_OPTIONS.forEach(function (o) {
+      select.appendChild(el('option', { value: o.value, text: o.label }));
     });
   }
 
@@ -596,6 +597,8 @@
 
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
+  renderSortOptions();
+  $('task-sort').addEventListener('change', renderTasks);
   $('task-search').addEventListener('input', renderTasks);
   $('propose-btn').addEventListener('click', function () {
     propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. אפשר לבקש שינוי כאן.\n' + Chat.HELP);
