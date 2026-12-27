@@ -637,8 +637,85 @@
     renderCharts();
   }
 
+  /* ---------- achievements (computed from the account's data; completion dates and earned badges kept per user in this browser) ---------- */
+
+  var ACH = window.Studeniqu.achievements;
+  function achKey() { return 'studeniqu.achievements.' + ((user && (user.id || user.email)) || 'guest'); }
+  function achStore() {
+    try {
+      var s = JSON.parse(localStorage.getItem(achKey()));
+      return s && typeof s === 'object' ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function renderAchievements() {
+    var t0 = today();
+    var stored = achStore();
+    var first = !stored;               // first visit in this browser: earn quietly, no celebration for old data
+    stored = stored || {};
+    var tracked = ACH.trackCompletions(state.tasks, stored.seen || {}, stored.log || {}, t0);
+    var kept = stored.earned || {};
+    var list = ACH.evaluate(state, tracked.log, t0, kept);
+    var fresh = ACH.newlyEarned(list, kept);
+    var week = ACH.weekProgress(state.tasks, tracked.log, t0);
+    var earned = {};
+    Object.keys(kept).forEach(function (id) { earned[id] = kept[id]; });
+    fresh.forEach(function (b) { earned[b.id] = t0; });
+    var weekDone = week.due > 0 && week.done === week.due;
+    var celebrateWeek = !first && weekDone && stored.weekCelebrated !== week.start;
+    try {
+      localStorage.setItem(achKey(), JSON.stringify({ seen: tracked.seen, log: tracked.log, earned: earned,
+        weekCelebrated: weekDone ? week.start : stored.weekCelebrated || null }));
+    } catch (e) { /* storage blocked: the card still shows, nothing is remembered */ }
+
+    var count = list.filter(function (b) { return b.earned; }).length;
+    $('ach-count').textContent = count + ' מתוך ' + list.length + ' תגים';
+    $('ach-week-range').textContent = '(' + formatShort(week.start) + '–' + formatShort(week.end) + ')';
+    $('ach-week-num').textContent = week.due ? week.done + '/' + week.due : '—';
+    $('ach-bar-fill').style.width = week.percent + '%';
+    $('ach-bar').setAttribute('aria-valuenow', String(week.percent));
+    $('ach-bar').setAttribute('aria-valuetext', week.due ? week.done + ' מתוך ' + week.due + ' משימות השבוע' : 'אין משימות שמועדן השבוע');
+    $('ach-bar').classList.toggle('complete', weekDone);
+    $('ach-week-label').textContent = week.line + (week.completed ? ' (השבוע הושלמו ' + week.completed + ')' : '');
+
+    var ul = $('ach-list');
+    ul.textContent = '';
+    list.forEach(function (b) {
+      var isNew = fresh.some(function (f) { return f.id === b.id; });
+      ul.appendChild(el('li', { class: 'ach' + (b.earned ? ' earned' : '') + (isNew && !first ? ' new' : '') }, [
+        el('span', { class: 'ach-icon', 'aria-hidden': 'true', text: b.icon }),
+        el('span', { class: 'ach-name', text: b.name }),
+        el('span', { class: 'ach-hint', text: b.earned ? 'הושג ✓' : b.hint })
+      ]));
+    });
+
+    if (first) return;
+    var msg = ACH.celebrateText(fresh);
+    if (celebrateWeek) msg = (msg ? msg + ' ' : '') + 'השלמת את כל המשימות של השבוע!';
+    if (msg) showToast(msg);
+  }
+
+  function formatShort(iso) { return +iso.slice(8, 10) + '.' + +iso.slice(5, 7); }
+
+  var toastTimer = null;
+  function showToast(text) {
+    $('toast-text').textContent = text;
+    $('toast').classList.add('show');
+    $('toast-close').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 7000);
+  }
+  function hideToast() {
+    var hadFocus = $('toast').contains(document.activeElement);
+    $('toast').classList.remove('show');
+    $('toast-close').hidden = true;
+    $('toast-text').textContent = '';
+    if (hadFocus) moveFocus('ach-title');
+  }
+
   function render() {
     renderSummary();
+    renderAchievements();
     renderTasks();
     renderWeeklyTotal();
     renderApproved();
@@ -664,6 +741,7 @@
   });
   $('chat-form').addEventListener('submit', onChat);
   $('approve-btn').addEventListener('click', approve);
+  $('toast-close').addEventListener('click', hideToast);
   $('reject-btn').addEventListener('click', reject);
   $('charts-toggle').addEventListener('change', function (e) { setChartPref('show', e.target.checked); });
   $('charts-table').addEventListener('change', function (e) { setChartPref('table', e.target.checked); });
