@@ -270,6 +270,42 @@
     eq(SEARCH_TASKS.length, 3);
   });
 
+  var STATUS_TASKS = [
+    task('a', '2026-11-20', 1, { title: 'באיחור', status: 'todo' }),
+    task('b', '2026-11-25', 1, { title: 'לביצוע', status: 'todo' }),
+    task('c', '2026-11-21', 1, { title: 'בתהליך באיחור', status: 'doing' }),
+    task('d', '2026-11-19', 1, { title: 'הושלם', status: 'done' })
+  ];
+
+  test('status filter: "all" (and an unknown value) returns every task', function () {
+    eq(S.filterByStatus(STATUS_TASKS, 'all', TODAY).length, 4);
+    eq(S.filterByStatus(STATUS_TASKS, 'xyz', TODAY).length, 4);
+  });
+
+  test('status filter: todo / doing / done match the task status', function () {
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'todo', TODAY)), ['באיחור', 'לביצוע']);
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'doing', TODAY)), ['בתהליך באיחור']);
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'done', TODAY)), ['הושלם']);
+  });
+
+  test('status filter: overdue = open task past its due date (done tasks are never overdue)', function () {
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'overdue', TODAY)), ['באיחור', 'בתהליך באיחור']);
+  });
+
+  test('status filter: counts per filter, combined with search', function () {
+    eq(S.statusCounts(STATUS_TASKS, TODAY), { all: 4, todo: 2, doing: 1, done: 1, overdue: 2 });
+    eq(S.statusCounts(S.filterTasks(STATUS_TASKS, 'באיחור'), TODAY), { all: 2, todo: 1, doing: 1, done: 0, overdue: 2 });
+    eq(S.statusCounts([], TODAY), { all: 0, todo: 0, doing: 0, done: 0, overdue: 0 });
+  });
+
+  test('status filter: result text in Hebrew', function () {
+    eq(S.resultText(0, 0), '');
+    eq(S.resultText(1, 1), 'מוצגת משימה אחת');
+    eq(S.resultText(5, 5), 'מוצגות כל 5 המשימות');
+    eq(S.resultText(2, 5), 'מוצגות 2 מתוך 5 משימות');
+    eq(S.resultText(0, 5), 'מוצגות 0 מתוך 5 משימות');
+  });
+
   var M = window.Studeniqu.metrics;
 
   test('metrics: duration in whole seconds, never negative', function () {

@@ -15,6 +15,7 @@
   var M = window.Studeniqu.metrics;
   var draft = null;          // {plan, options, startedAt, changes}
   var editingId = null;
+  var statusFilter = 'all'; // task list status filter; not saved
 
   /* ---------- storage: the user's account in the database ---------- */
 
@@ -263,11 +264,31 @@
     var list = $('task-list');
     var key = list.contains(document.activeElement) ? focusedKey() : null;
     list.textContent = '';
-    var shown = window.Studeniqu.search.filterTasks(sortedTasks(), $('task-search').value);
+    var S = window.Studeniqu.search;
+    var t0 = today();
+    var matching = S.filterTasks(sortedTasks(), $('task-search').value);
+    var shown = S.filterByStatus(matching, statusFilter, t0);
     shown.forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
     $('task-no-results').hidden = !(state.tasks.length > 0 && shown.length === 0);
+    $('task-result-count').textContent = S.resultText(shown.length, state.tasks.length);
+    renderStatusFilter(S.statusCounts(matching, t0));
     if (key) restoreFocus(key, 'tasks-title');
+  }
+
+  /* Status filter radios with live counts. The counts follow the search box; the choice is not saved. */
+  function renderStatusFilter(counts) {
+    var box = $('status-filter');
+    var hadFocus = box.contains(document.activeElement);
+    box.textContent = '';
+    window.Studeniqu.search.STATUS_FILTERS.forEach(function (f) {
+      var input = el('input', { type: 'radio', name: 'status-filter', value: f.value,
+        'data-focus': 'filter-' + f.value,
+        onchange: function () { statusFilter = f.value; renderTasks(); } });
+      input.checked = f.value === statusFilter;
+      box.appendChild(el('label', { class: 'inline chip-option' }, [input, document.createTextNode(' ' + f.label + ' (' + counts[f.value] + ')')]));
+    });
+    if (hadFocus) restoreFocus('filter-' + statusFilter, 'tasks-title');
   }
 
   /* ---------- availability ---------- */
