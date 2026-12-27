@@ -236,6 +236,94 @@
       });
     });
 
+    /* ---------- languages: last, because they replace the data in the page ---------- */
+
+    var HEBREW = /[\u05D0-\u05EA]/;
+    var doc = win.document;
+    var choose = function (code) { doc.querySelector('#lang-switch [value="' + code + '"]').click(); };
+    // Every text and label on the page with Hebrew letters, except the language buttons.
+    var hebrewLeft = function () {
+      return win.Studeniqu.i18n.collect(doc.body).map(function (f) { return f.key; });
+    };
+
+    test('i18n: every text in the page and in the code is translated, with the same placeholders', function () {
+      var files = ['planner', 'achievements', 'notify', 'motivation', 'search', 'suggest', 'syllabus', 'metrics', 'charts', 'data', 'cloud', 'app', 'chat', 'voice'];
+      var I = win.Studeniqu.i18n;
+      var holes = function (s) { return (s.match(/\{\w+\}/g) || []).sort().join(); };
+      return Promise.all(['../index.html', '../data/sample-data.js'].concat(files.map(function (f) { return '../js/' + f + '.js'; }))
+        .map(function (u) { return fetch(u).then(function (r) { return r.text(); }); })).then(function (texts) {
+        var page = new DOMParser().parseFromString(texts[0], 'text/html');
+        var keys = I.collect(page.body).map(function (f) { return f.key; });
+        ok(keys.length > 100, 'page texts');
+        texts.slice(1).forEach(function (code, i) {
+          // The command words in chat.js and voice.js are not shown, so there only tr('...') counts.
+          var only = i > 12 ? /\btr\($/ : /(^|[^\[])$/;
+          code.replace(/\r\n/g, '\n').replace(/\n\s*description: .*/, '').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, function (m, at, all) {
+            if (m[0] === "'" && HEBREW.test(m) && (i <= 12 || only.test(all.slice(0, at)))) keys.push(m.slice(1, -1).replace(/\\n/g, '\n').replace(/\\'/g, "'"));
+            return m;
+          });
+        });
+        ok(keys.length > 400, 'code texts ' + keys.length);
+        ['en', 'ar'].forEach(function (code) {
+          eq(keys.filter(function (k) { return !I.has(code, k); }), [], code);
+          I.use(code);
+          var values = { n: 3, done: 1, used: 1, shown: 1, total: 4, hours: 3, planned: 1, capacity: 2, status: 500 };
+          keys.forEach(function (k) {
+            var v = {};
+            (k.match(/\{(\w+)\}/g) || []).forEach(function (p) { p = p.slice(1, -1); v[p] = p in values ? values[p] : '<' + p + '>'; });
+            var text = I.t(k, v);
+            ok(!HEBREW.test(text) && !holes(text), code + ': ' + text);
+            Object.keys(v).forEach(function (p) { ok(text.indexOf(String(v[p])) !== -1, code + ' without ' + p + ': ' + text); });
+          });
+          I.use('he');
+        });
+      });
+    });
+
+    test('i18n: switching keeps an open proposal, what was typed and the focus', function () {
+      win.AI.saves = 0;
+      $('task-title').value = 'טיוטה';
+      $('chat-input').value = 'בקשה';
+      doc.querySelector('#lang-switch [value="en"]').focus();
+      choose('en');
+      eq([doc.documentElement.lang, doc.documentElement.dir], ['en', 'ltr']);
+      eq(doc.querySelector('#lang-switch [aria-pressed="true"]').value, 'en');
+      eq([$('task-title').value, $('chat-input').value], ['טיוטה', 'בקשה']);
+      ok(!$('draft').hidden && /hours/.test($('draft-days').textContent));
+      ok(/This is my proposal/.test($('chat-log').textContent), $('chat-log').textContent);
+      eq(doc.activeElement.value, 'en');
+      eq(win.localStorage.getItem('studeniqu.lang'), 'en');
+      eq(win.AI.saves, 0, 'changing the language saves nothing');
+      $('task-title').value = $('chat-input').value = '';
+    });
+
+    ['en', 'ar'].forEach(function (code) {
+      test('i18n: no Hebrew is left on the page in "' + code + '", and it is accessible', function () {
+        choose('he');
+        win.confirm = function () { return true; };
+        $('user-name').textContent = 'Test';
+        $('sample-btn').click();
+        $('propose-btn').click();
+        $('approve-btn').click();
+        $('propose-btn').click();
+        win.AI.next = function () { return Promise.reject(Object.assign(new Error('x'), { status: 502 })); };
+        send('מקסימום 1 שעות ביום');
+        return tick().then(function () {
+          $('chat-log').querySelectorAll('.user').forEach(function (m) { m.remove(); }); // what the student wrote stays in Hebrew
+          choose(code);
+          eq(hebrewLeft(), []);
+          $('charts-table').click();
+          eq(hebrewLeft(), []);
+          $('charts-table').click();
+          eq(window.StudeniquA11y.audit(doc), []);
+          ok(doc.documentElement.scrollWidth <= win.innerWidth, 'no sideways scrolling');
+          choose('he');
+          ok(/תרגיל 3/.test($('task-list').textContent) && /מיון לפי/.test(doc.body.textContent), 'back to Hebrew');
+          eq(doc.documentElement.dir, 'rtl');
+        });
+      });
+    });
+
     return chain;
   }
 
@@ -265,7 +353,10 @@
   frame.title = 'האפליקציה לבדיקת AI';
   frame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1100px;height:900px;border:0';
 
+  // The tests are written in Hebrew. The language the user chose is put back at the end.
+  var chosen = null;
   waitFor(function () { return window.A11Y_RESULTS; })
+    .then(function () { chosen = localStorage.getItem('studeniqu.lang'); localStorage.removeItem('studeniqu.lang'); })
     .then(function () { return fetch('../index.html'); })
     .then(function (r) { return r.text(); })
     .then(function (html) {
@@ -280,5 +371,9 @@
     })
     .then(function () { return appTests(frame.contentWindow); })
     .catch(function (e) { if (location.protocol !== 'file:') results.push({ name: 'ai tests', ok: false, err: e.message }); })
-    .then(function () { frame.remove(); report(); });
+    .then(function () {
+      if (chosen) localStorage.setItem('studeniqu.lang', chosen); else localStorage.removeItem('studeniqu.lang');
+      frame.remove();
+      report();
+    });
 })();

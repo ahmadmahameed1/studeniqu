@@ -3,6 +3,8 @@
   'use strict';
 
   var P = window.Studeniqu.planner;
+  var I = window.Studeniqu.i18n;
+  var tr = I.t;
   var Chat = window.Studeniqu.chat;
   var Cloud = window.Studeniqu.cloud;
   var KEY = 'studeniqu.v1';  // where earlier versions kept data in the browser; offered for import after sign-in
@@ -50,7 +52,7 @@
   function save() {
     if (!user) return;
     pending = true;
-    syncStatus('שומר…');
+    syncStatus(tr('שומר…'));
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 500);
   }
@@ -66,15 +68,15 @@
         try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
         clearLocalAfterSave = false;
       }
-      if (!pending) syncStatus('נשמר בחשבון ✓');
+      if (!pending) syncStatus(tr('נשמר בחשבון ✓'));
     }, function (err) {
       saving = false;
       if (err && err.status === 400) {
-        syncStatus('השינוי האחרון לא נשמר: הנתונים אינם תקינים.');
+        syncStatus(tr('השינוי האחרון לא נשמר: הנתונים אינם תקינים.'));
         return;
       }
       pending = true;
-      syncStatus('השמירה נכשלה. ננסה שוב בעוד כמה שניות…');
+      syncStatus(tr('השמירה נכשלה. ננסה שוב בעוד כמה שניות…'));
       saveTimer = setTimeout(flush, 5000);
     });
   }
@@ -126,8 +128,7 @@
   }
 
   function formatDate(iso) {
-    var p = iso.split('-');
-    return 'יום ' + P.DAY_NAMES[P.weekday(iso)] + ' ' + Number(p[2]) + '.' + Number(p[1]);
+    return tr('יום {d} {date}', { d: P.dayName(P.weekday(iso)), date: I.shortDate(iso) });
   }
 
   /* ---------- tasks ---------- */
@@ -141,15 +142,18 @@
 
   function renderSortOptions() {
     var select = $('task-sort');
+    var chosen = select.value;
+    select.textContent = '';
     window.Studeniqu.search.SORT_OPTIONS.forEach(function (o) {
-      select.appendChild(el('option', { value: o.value, text: o.label }));
+      select.appendChild(el('option', { value: o.value, text: tr(o.label) }));
     });
+    if (chosen) select.value = chosen;
   }
 
   function resetForm() {
     editingId = null;
     $('task-form').reset();
-    $('task-submit').textContent = 'הוספת משימה';
+    $('task-submit').textContent = tr('הוספת משימה');
     $('task-cancel').hidden = true;
   }
 
@@ -181,7 +185,7 @@
     $('task-course').value = task.course || '';
     $('task-due').value = task.due;
     $('task-hours').value = task.estHours == null ? '' : task.estHours;
-    $('task-submit').textContent = 'שמירת שינויים';
+    $('task-submit').textContent = tr('שמירת שינויים');
     $('task-cancel').hidden = false;
     $('task-title').focus();
   }
@@ -199,7 +203,7 @@
       mine.draft = Sug.toDraft(task, answer);
       if (Sug.isEmpty(mine.draft)) {
         mine.draft = null;
-        mine.error = 'אין מספיק מידע להצעה. כותרת מפורטת יותר תעזור, למשל "תרגיל 3 בסטטיסטיקה".';
+        mine.error = tr('אין מספיק מידע להצעה. כותרת מפורטת יותר תעזור, למשל "תרגיל 3 בסטטיסטיקה".');
       }
     }, function (err) { mine.error = Sug.errorText(err && err.status); }).then(function () {
       if (suggestion !== mine) return; // closed, or another account
@@ -218,23 +222,23 @@
   function renderSuggestion(task) {
     if (!suggestion || suggestion.id !== task.id) return null;
     if (!suggestion.draft) {
-      return el('p', { class: 'sug muted', role: 'status', text: suggestion.busy ? 'ה-AI מכין הצעה…' : suggestion.error });
+      return el('p', { class: 'sug muted', role: 'status', text: suggestion.busy ? tr('ה-AI מכין הצעה…') : suggestion.error });
     }
     var d = suggestion.draft;
-    var parts = [el('h4', { id: 'sug-title', tabindex: '-1', text: 'הצעת AI, עוד לא נשמרה' })];
+    var parts = [el('h4', { id: 'sug-title', tabindex: '-1', text: tr('הצעת AI, עוד לא נשמרה') })];
     if (d.reason) parts.push(el('p', { class: 'muted small', text: d.reason }));
     if (d.hours !== '') {
       var useHours = el('input', { type: 'checkbox', id: 'sug-use-hours', onchange: function (e) { d.useHours = e.target.checked; } });
       useHours.checked = d.useHours;
       var hours = el('input', { type: 'number', id: 'sug-hours', min: '0.5', max: '200', step: '0.5', value: d.hours,
-        'aria-label': 'שעות עבודה מוצעות', oninput: function (e) { d.hours = e.target.value; } });
+        'aria-label': tr('שעות עבודה מוצעות'), oninput: function (e) { d.hours = e.target.value; } });
       parts.push(el('div', { class: 'sug-hours' }, [
-        el('label', { class: 'inline' }, [useHours, document.createTextNode(' שעות עבודה:')]), hours,
-        task.estHours > 0 ? el('span', { class: 'muted small', text: 'עכשיו: ' + task.estHours }) : null
+        el('label', { class: 'inline' }, [useHours, document.createTextNode(' ' + tr('שעות עבודה:'))]), hours,
+        task.estHours > 0 ? el('span', { class: 'muted small', text: tr('עכשיו: {n}', { n: task.estHours }) }) : null
       ]));
     }
     if (d.steps.length) {
-      parts.push(el('ul', { class: 'subtasks', 'aria-label': 'תתי-משימות מוצעות' }, d.steps.map(function (s) {
+      parts.push(el('ul', { class: 'subtasks', 'aria-label': tr('תתי-משימות מוצעות') }, d.steps.map(function (s) {
         var cb = el('input', { type: 'checkbox', onchange: function (e) { s.selected = e.target.checked; } });
         cb.checked = s.selected;
         return el('li', null, [el('label', { class: 'inline' }, [cb, document.createTextNode(' ' + s.title)])]);
@@ -242,7 +246,7 @@
     }
     var error = el('p', { class: 'note warn', role: 'alert', hidden: 'hidden' });
     parts.push(error, el('div', { class: 'task-actions' }, [
-      el('button', { type: 'button', class: 'btn small primary', id: 'sug-approve', text: 'הוספה למשימה', onclick: function () {
+      el('button', { type: 'button', class: 'btn small primary', id: 'sug-approve', text: tr('הוספה למשימה'), onclick: function () {
         var res = Sug.apply(task, d);
         if (res.error) { error.textContent = res.error; error.hidden = false; return; }
         task.estHours = res.estHours;
@@ -250,7 +254,7 @@
         save();
         closeSuggestion(task);
       } }),
-      el('button', { type: 'button', class: 'btn small', id: 'sug-cancel', text: 'ביטול', onclick: function () { closeSuggestion(task); } })
+      el('button', { type: 'button', class: 'btn small', id: 'sug-cancel', text: tr('ביטול'), onclick: function () { closeSuggestion(task); } })
     ]));
     return el('div', { class: 'sug', role: 'group', 'aria-labelledby': 'sug-title' }, parts);
   }
@@ -264,31 +268,31 @@
     var soon = !overdue && countdown && P.daysUntil(task.due, t0) <= 1;
 
     var meta = el('div', { class: 'task-meta' }, [
-      el('span', { text: (task.course ? task.course + ' · ' : '') + 'הגשה: ' + formatDate(task.due) }),
+      el('span', { text: (task.course ? I.iso(task.course) + ' · ' : '') + tr('הגשה: {date}', { date: formatDate(task.due) }) }),
       countdown ? el('span', { class: overdue ? 'late' : soon ? 'soon' : '', text: ' · ' + countdown }) : null,
-      el('span', { text: ' · ' + (task.estHours > 0 ? task.estHours + ' שעות' : 'חסר משך') }),
-      subs.length ? el('span', { text: ' · ' + doneSubs + '/' + subs.length + ' תתי-משימות' }) : null
+      el('span', { text: ' · ' + (task.estHours > 0 ? tr('{n} שעות', { n: task.estHours }) : tr('חסר משך')) }),
+      subs.length ? el('span', { text: ' · ' + tr('{done}/{n} תתי-משימות', { done: doneSubs, n: subs.length }) }) : null
     ]);
 
-    var status = el('select', { 'aria-label': 'סטטוס המשימה ' + task.title, 'data-focus': 'status-' + task.id, onchange: function (e) {
+    var status = el('select', { 'aria-label': tr('סטטוס המשימה {title}', { title: task.title }), 'data-focus': 'status-' + task.id, onchange: function (e) {
       task.status = e.target.value; save(); render();
     } });
     Object.keys(STATUS).forEach(function (k) {
-      var o = el('option', { value: k, text: STATUS[k] });
+      var o = el('option', { value: k, text: tr(STATUS[k]) });
       if (task.status === k) o.selected = true;
       status.appendChild(o);
     });
 
     var actions = el('div', { class: 'task-actions' }, [
       status,
-      aiOn && task.status !== 'done' ? el('button', { type: 'button', class: 'btn small', text: '✨ הצעת AI',
-        'aria-label': 'הצעת AI לשעות ולתתי-משימות של ' + task.title, 'data-focus': 'suggest-' + task.id,
+      aiOn && task.status !== 'done' ? el('button', { type: 'button', class: 'btn small', text: tr('✨ הצעת AI'),
+        'aria-label': tr('הצעת AI לשעות ולתתי-משימות של {title}', { title: task.title }), 'data-focus': 'suggest-' + task.id,
         onclick: function () { askSuggestion(task); } }) : null,
-      el('button', { type: 'button', class: 'btn small', text: 'עריכה', 'aria-label': 'עריכת המשימה ' + task.title,
+      el('button', { type: 'button', class: 'btn small', text: tr('עריכה'), 'aria-label': tr('עריכת המשימה {title}', { title: task.title }),
         'data-focus': 'edit-' + task.id, onclick: function () { startEdit(task); } }),
-      el('button', { type: 'button', class: 'btn small danger', text: 'מחיקה', 'aria-label': 'מחיקת המשימה ' + task.title,
+      el('button', { type: 'button', class: 'btn small danger', text: tr('מחיקה'), 'aria-label': tr('מחיקת המשימה {title}', { title: task.title }),
         onclick: function () {
-          if (!confirm('למחוק את "' + task.title + '"?')) return;
+          if (!confirm(tr('למחוק את "{title}"?', { title: task.title }))) return;
           state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
           if (editingId === task.id) resetForm();
           save(); render();
@@ -296,7 +300,7 @@
         } })
     ]);
 
-    var subList = el('ul', { class: 'subtasks', 'aria-label': 'תתי-משימות של ' + task.title });
+    var subList = el('ul', { class: 'subtasks', 'aria-label': tr('תתי-משימות של {title}', { title: task.title }) });
     subs.forEach(function (s, i) {
       var cb = el('input', { type: 'checkbox', 'aria-label': s.title, 'data-focus': 'sub-' + task.id + '-' + i, onchange: function (e) {
         s.done = e.target.checked; save(); render();
@@ -305,14 +309,14 @@
       subList.appendChild(el('li', { class: s.done ? 'done' : '' }, [
         cb,
         el('span', { text: s.title, 'aria-hidden': 'true' }), // the checkbox already reads the title
-        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת תת-המשימה ' + s.title, onclick: function () {
+        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': tr('מחיקת תת-המשימה {title}', { title: s.title }), onclick: function () {
           subs.splice(i, 1); save(); render();
           restoreFocus('subinput-' + task.id, 'tasks-title');
         } })
       ]));
     });
 
-    var subInput = el('input', { placeholder: 'תת-משימה חדשה', maxlength: '120', 'aria-label': 'תת-משימה חדשה עבור ' + task.title,
+    var subInput = el('input', { placeholder: tr('תת-משימה חדשה'), maxlength: '120', 'aria-label': tr('תת-משימה חדשה עבור {title}', { title: task.title }),
       'data-focus': 'subinput-' + task.id });
     var subForm = el('form', { class: 'sub-form', onsubmit: function (e) {
       e.preventDefault();
@@ -320,7 +324,7 @@
       if (!v) return;
       task.subtasks = subs.concat([{ title: v, done: false }]);
       save(); render();
-    } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: 'הוספה', 'aria-label': 'הוספת תת-משימה ל' + task.title,
+    } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: tr('הוספה'), 'aria-label': tr('הוספת תת-משימה ל{title}', { title: task.title }),
       'data-focus': 'subadd-' + task.id })]);
 
     return el('li', { class: 'task' + (overdue ? ' overdue' : '') + (task.status === 'done' ? ' done' : '') }, [
@@ -360,7 +364,7 @@
         'data-focus': 'filter-' + f.value,
         onchange: function () { statusFilter = f.value; renderTasks(); } });
       input.checked = f.value === statusFilter;
-      box.appendChild(el('label', { class: 'inline chip-option' }, [input, document.createTextNode(' ' + f.label + ' (' + counts[f.value] + ')')]));
+      box.appendChild(el('label', { class: 'inline chip-option' }, [input, document.createTextNode(' ' + tr(f.label) + ' (' + counts[f.value] + ')')]));
     });
     if (hadFocus) restoreFocus('filter-' + statusFilter, 'tasks-title');
   }
@@ -370,7 +374,7 @@
   function renderAvailability() {
     var box = $('availability');
     box.textContent = '';
-    P.DAY_NAMES.forEach(function (name, wd) {
+    P.DAY_NAMES.map(function (n, wd) { return P.dayName(wd); }).forEach(function (name, wd) {
       var input = el('input', { type: 'number', min: '0', max: '24', step: '0.5', value: String(state.availability[wd] || 0),
         onchange: function (e) {
           var v = Math.min(24, Math.max(0, Number(e.target.value) || 0));
@@ -401,10 +405,10 @@
       var box = el('div', { class: 'day' }, [
         el('div', { class: 'day-head' }, [
           el('span', { text: formatDate(day.date) }),
-          el('span', { class: 'muted', text: used + ' / ' + day.capacity + ' שעות' })
+          el('span', { class: 'muted', text: tr('{used} / {n} שעות', { used: used, n: day.capacity }) })
         ])
       ]);
-      if (!day.sessions.length) box.appendChild(el('div', { class: 'muted', text: day.capacity ? 'אין מקטעי למידה' : 'לא מתוכנן' }));
+      if (!day.sessions.length) box.appendChild(el('div', { class: 'muted', text: day.capacity ? tr('אין מקטעי למידה') : tr('לא מתוכנן') }));
       // One line per task per day; blocks longer than 2 hours are split into sessions.
       var rows = [];
       day.sessions.forEach(function (s) {
@@ -414,8 +418,8 @@
       });
       rows.forEach(function (r) {
         box.appendChild(el('div', { class: 'session' }, [
-          el('span', { text: r.title + (r.course ? ' (' + r.course + ')' : '') }),
-          el('span', { class: 'muted', text: r.hours + ' ש׳' + (r.count > 1 ? ' · ' + r.count + ' מקטעים עם הפסקה' : '') })
+          el('span', { text: I.iso(r.title + (r.course ? ' (' + r.course + ')' : '')) }),
+          el('span', { class: 'muted', text: tr('{n} ש׳', { n: r.hours }) + (r.count > 1 ? ' · ' + tr('{n} מקטעים עם הפסקה', { n: r.count }) : '') })
         ]));
       });
       container.appendChild(box);
@@ -428,25 +432,24 @@
     if (plan.shortfall.length) {
       var ul = el('ul');
       plan.shortfall.forEach(function (s) {
-        ul.appendChild(el('li', { text: s.title + ': חסרות ' + s.hours + ' שעות (הגשה ' + formatDate(s.due) + ')' }));
+        ul.appendChild(el('li', { text: tr('{title}: חסרות {n} שעות (הגשה {date})', { title: s.title, n: s.hours, date: formatDate(s.due) }) }));
       });
       box.appendChild(el('div', { class: 'note warn' }, [
-        el('strong', { text: 'אין מספיק זמן לכל המשימות.' }),
+        el('strong', { text: tr('אין מספיק זמן לכל המשימות.') }),
         ul,
-        el('div', { text: 'אפשרות 1: לאשר את התוכנית כפי שהיא (המשימות הדחופות קודמות). ' +
-          'אפשרות 2: להוסיף זמן דרך הצ׳אט, למשל "הוסף 2 שעות ביום חמישי". הזמינות הקבועה לא תשתנה בלי שתבקש/י.' })
+        el('div', { text: tr('אפשרות 1: לאשר את התוכנית כפי שהיא (המשימות הדחופות קודמות). אפשרות 2: להוסיף זמן דרך הצ׳אט, למשל "הוסף 2 שעות ביום חמישי". הזמינות הקבועה לא תשתנה בלי שתבקש/י.') })
       ]));
     }
     if (plan.missingEstimate.length) {
-      box.appendChild(el('div', { class: 'note info', text: 'משימות בלי משך משוער לא נכנסו לתוכנית: ' +
-        plan.missingEstimate.map(function (m) { return m.title; }).join(', ') + '. הוסיפו משך בעריכה.' }));
+      box.appendChild(el('div', { class: 'note info', text: tr('משימות בלי משך משוער לא נכנסו לתוכנית: {list}. הוסיפו משך בעריכה.', {
+        list: plan.missingEstimate.map(function (m) { return m.title; }).join(', ') }) }));
     }
     if (plan.skipped.length) {
-      box.appendChild(el('div', { class: 'note info', text: 'משימות שלא נכללו לפי בקשתך: ' +
-        plan.skipped.map(function (s) { return s.title; }).join(', ') + '.' }));
+      box.appendChild(el('div', { class: 'note info', text: tr('משימות שלא נכללו לפי בקשתך: {list}.', {
+        list: plan.skipped.map(function (s) { return s.title; }).join(', ') }) }));
     }
     if (!plan.totalPlanned && !plan.shortfall.length && !plan.missingEstimate.length && !plan.skipped.length) {
-      box.appendChild(el('div', { class: 'note info', text: 'אין משימות פתוחות לתכנן, או שאין זמן פנוי בטווח.' }));
+      box.appendChild(el('div', { class: 'note info', text: tr('אין משימות פתוחות לתכנן, או שאין זמן פנוי בטווח.') }));
     }
   }
 
@@ -493,7 +496,7 @@
     if (!text) return;
     var spoken = voiceText !== null;
     hideVoiceConfirm();
-    addMsg((spoken ? '(בדיבור) ' : '') + text, 'user');
+    addMsg((spoken ? tr('(בדיבור)') + ' ' : '') + text, 'user');
     $('chat-input').value = '';
     if (aiOn) askAi(text);
     else showChange(Chat.applyCommand(text, draft.options));
@@ -505,7 +508,7 @@
    */
   function askAi(text) {
     var asked = draft;
-    var waiting = el('div', { class: 'msg bot', text: 'חושב על זה…' });
+    var waiting = el('div', { class: 'msg bot', text: tr('חושב על זה…') });
     aiPending = waiting;
     $('chat-log').appendChild(waiting);
     $('chat-log').scrollTop = $('chat-log').scrollHeight;
@@ -519,8 +522,8 @@
     }, function (err) {
       finish(function () {
         addMsg(err && err.status === 429 ?
-          'הגעת למספר בקשות ה-AI להיום. אפשר להמשיך עם פקודות קצרות.' :
-          'סוכן ה-AI לא זמין כרגע. עניתי לפי זיהוי פקודות.', 'bot');
+          tr('הגעת למספר בקשות ה-AI להיום. אפשר להמשיך עם פקודות קצרות.') :
+          tr('סוכן ה-AI לא זמין כרגע. עניתי לפי זיהוי פקודות.'), 'bot');
         showChange(Chat.applyCommand(text, asked.options));
       });
     });
@@ -530,7 +533,7 @@
     addMsg(res.reply, 'bot');
     if (res.ok) {
       propose(res.options); // focus stays in the chat input
-      addMsg('השינוי מוצג בהצעה למעלה ועדיין לא נשמר. כדי לשמור אותו לחצו "אישור ושמירה", או בקשו שינוי נוסף.', 'bot');
+      addMsg(tr('השינוי מוצג בהצעה למעלה ועדיין לא נשמר. כדי לשמור אותו לחצו "אישור ושמירה", או בקשו שינוי נוסף.'), 'bot');
       $('approve-btn').classList.add('attention');
     }
   }
@@ -559,7 +562,7 @@
 
   function setupVoice() {
     if (!Voice.isSupported(window)) {
-      voiceStatus('לבקשות בדיבור פתחו את האתר ב-Chrome או ב-Edge. בדפדפן הזה אפשר להקליד.');
+      voiceStatus(tr('לבקשות בדיבור פתחו את האתר ב-Chrome או ב-Edge. בדפדפן הזה אפשר להקליד.'));
       return;
     }
     $('voice-btn').hidden = false;
@@ -567,10 +570,10 @@
       onState: function (s) {
         var on = s === 'listening';
         $('voice-btn').setAttribute('aria-pressed', on ? 'true' : 'false');
-        $('voice-label').textContent = on ? 'עצירה' : 'דיבור';
-        if (on) voiceStatus('מקשיב… דברו בעברית, למשל "בלי יום שישי".');
+        $('voice-label').textContent = on ? tr('עצירה') : tr('דיבור');
+        if (on) voiceStatus(tr('מקשיב… אפשר לומר למשל "בלי יום שישי".'));
       },
-      onInterim: function (text) { voiceStatus(text ? 'שומע: ' + text : ''); },
+      onInterim: function (text) { voiceStatus(text ? tr('שומע: {text}', { text: text }) : ''); },
       onFinal: function (text) {
         voiceStatus('');
         voiceText = text;
@@ -601,7 +604,7 @@
   $('voice-cancel').addEventListener('click', function () {
     hideVoiceConfirm();
     $('chat-input').value = '';
-    voiceStatus('הבקשה בוטלה. התוכנית לא השתנתה.');
+    voiceStatus(tr('הבקשה בוטלה. התוכנית לא השתנתה.'));
   });
 
   function approve() {
@@ -636,8 +639,8 @@
     $('approved').hidden = !plan;
     if (!plan) return;
     var at = new Date(plan.approvedAt);
-    $('approved-meta').textContent = '(' + (plan.mode === 'day' ? 'יומית' : 'שבועית') + ', אושרה ' +
-      at.getDate() + '.' + (at.getMonth() + 1) + ')';
+    var date = { date: I.shortDate(P.toISO(at)) };
+    $('approved-meta').textContent = plan.mode === 'day' ? tr('(יומית, אושרה {date})', date) : tr('(שבועית, אושרה {date})', date);
     var timing = M.summaryText(state.planningSessions);
     $('planning-time').textContent = timing;
     $('planning-time').hidden = !timing;
@@ -653,7 +656,7 @@
     list.forEach(function (s) {
       ul.appendChild(el('li', { class: s.done ? 'done' : '' }, [
         el('span', { class: 'today-title', text: s.title }),
-        el('span', { class: 'today-meta', text: (s.course ? s.course + ' · ' : '') + (s.hours === 1 ? 'שעה אחת' : s.hours + ' שעות') + (s.done ? ' · הושלם' : '') })
+        el('span', { class: 'today-meta', text: (s.course ? I.iso(s.course) + ' · ' : '') + (s.hours === 1 ? tr('שעה אחת') : tr('{n} שעות', { n: s.hours })) + (s.done ? ' · ' + tr('הושלם') : '') })
       ]));
     });
   }
@@ -664,7 +667,7 @@
     banner.hidden = !missed.length;
     if (!missed.length) return;
     var titles = missed.map(function (m) { return m.title; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
-    $('replan-text').textContent = 'יש מקטעי למידה שעברו והמשימות עדיין לא הושלמו: ' + titles.join(', ') + '.';
+    $('replan-text').textContent = tr('יש מקטעי למידה שעברו והמשימות עדיין לא הושלמו: {list}.', { list: titles.join(', ') });
   }
 
   function renderSummary() {
@@ -680,10 +683,10 @@
   function renderMotivation(t0) {
     var M = window.Studeniqu.motivation;
     var p = M.progress(state.tasks);
-    $('motivation-quote').textContent = M.quoteFor(t0);
+    $('motivation-quote').textContent = tr(M.quoteFor(t0));
     $('motivation-line').textContent = p.line;
     $('motivation-percent').textContent = p.percent + '%';
-    $('motivation-count').textContent = p.done + ' מתוך ' + p.total + ' משימות הושלמו';
+    $('motivation-count').textContent = tr('{done} מתוך {n} משימות הושלמו', { done: p.done, n: p.total });
     $('motivation-ring').style.setProperty('--pct', p.percent);
     $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
@@ -722,11 +725,11 @@
     notifList.forEach(function (n) {
       var isRead = !!store.read[n.id];
       ul.appendChild(el('li', { class: 'notif ' + n.kind + (isRead ? ' read' : '') }, [
-        el('span', { class: 'notif-kind', text: NOTIF_KIND[n.kind] }),
+        el('span', { class: 'notif-kind', text: tr(NOTIF_KIND[n.kind]) }),
         el('p', { class: 'notif-text', text: n.text }),
         el('span', { class: 'notif-date muted', text: formatDate(n.due) }),
-        isRead ? el('span', { class: 'notif-read muted', text: 'נקרא ✓' }) :
-          el('button', { type: 'button', class: 'btn small', text: 'סימון כנקרא', 'aria-label': 'סימון כנקרא: ' + n.text,
+        isRead ? el('span', { class: 'notif-read muted', text: tr('נקרא ✓') }) :
+          el('button', { type: 'button', class: 'btn small', text: tr('סימון כנקרא'), 'aria-label': tr('סימון כנקרא: {text}', { text: n.text }),
             'data-focus': 'notif-' + n.id, onclick: function () { markNotifRead([n.id]); } })
       ]));
     });
@@ -741,7 +744,7 @@
     renderNotifications();
   }
 
-  function dayLabel(d) { return d === 1 ? 'יום לפני' : d === 2 ? 'יומיים לפני' : d + ' ימים לפני'; }
+  function dayLabel(d) { return d === 1 ? tr('יום לפני') : d === 2 ? tr('יומיים לפני') : tr('{n} ימים לפני', { n: d }); }
 
   function renderNotifPrefs(prefs) {
     $('np-exams').checked = prefs.exams;
@@ -835,14 +838,14 @@
     } catch (e) { /* storage blocked: the card still shows, nothing is remembered */ }
 
     var count = list.filter(function (b) { return b.earned; }).length;
-    $('ach-count').textContent = count + ' מתוך ' + list.length + ' תגים';
+    $('ach-count').textContent = tr('{n} מתוך {total} תגים', { n: count, total: list.length });
     $('ach-week-range').textContent = '(' + formatShort(week.start) + '–' + formatShort(week.end) + ')';
     $('ach-week-num').textContent = week.due ? week.done + '/' + week.due : '—';
     $('ach-bar-fill').style.width = week.percent + '%';
     $('ach-bar').setAttribute('aria-valuenow', String(week.percent));
-    $('ach-bar').setAttribute('aria-valuetext', week.due ? week.done + ' מתוך ' + week.due + ' משימות השבוע' : 'אין משימות שמועדן השבוע');
+    $('ach-bar').setAttribute('aria-valuetext', week.due ? tr('{done} מתוך {n} משימות השבוע', { done: week.done, n: week.due }) : tr('אין משימות שמועדן השבוע'));
     $('ach-bar').classList.toggle('complete', weekDone);
-    $('ach-week-label').textContent = week.line + (week.completed ? ' (השבוע הושלמו ' + week.completed + ')' : '');
+    $('ach-week-label').textContent = week.line + (week.completed ? ' ' + tr('(השבוע הושלמו {n})', { n: week.completed }) : '');
 
     var ul = $('ach-list');
     ul.textContent = '';
@@ -851,17 +854,16 @@
       ul.appendChild(el('li', { class: 'ach' + (b.earned ? ' earned' : '') + (isNew && !first ? ' new' : '') }, [
         el('span', { class: 'ach-icon', 'aria-hidden': 'true', text: b.icon }),
         el('span', { class: 'ach-name', text: b.name }),
-        el('span', { class: 'ach-hint', text: b.earned ? 'הושג ✓' : b.hint })
+        el('span', { class: 'ach-hint', text: b.earned ? tr('הושג ✓') : b.hint })
       ]));
     });
 
     if (first) return;
-    var msg = ACH.celebrateText(fresh);
-    if (celebrateWeek) msg = (msg ? msg + ' ' : '') + 'השלמת את כל המשימות של השבוע!';
+    var msg = I.join([ACH.celebrateText(fresh), celebrateWeek ? tr('השלמת את כל המשימות של השבוע!') : '']);
     if (msg) showToast(msg);
   }
 
-  function formatShort(iso) { return +iso.slice(8, 10) + '.' + +iso.slice(5, 7); }
+  function formatShort(iso) { return I.shortDate(iso); }
 
   var toastTimer = null;
   function showToast(text) {
@@ -899,13 +901,13 @@
   $('task-sort').addEventListener('change', renderTasks);
   $('task-search').addEventListener('input', renderTasks);
   $('propose-btn').addEventListener('click', function () {
-    propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. ' + (aiOn
-      ? 'אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".'
-      : 'אפשר לבקש שינוי כאן.\n' + Chat.HELP));
+    propose(null, I.join([tr('זו ההצעה שלי לפי המועדים והזמינות שלך.'), aiOn
+      ? tr('אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".')
+      : tr('אפשר לבקש שינוי כאן.\n{help}', { help: Chat.help() })]));
     moveFocus('draft-title');
   });
   $('replan-btn').addEventListener('click', function () {
-    propose(null, 'הכנתי הצעה לתכנון מחדש מהיום, לפי מה שנשאר. היא תחליף את התוכנית הקודמת רק אם תאשר/י.');
+    propose(null, tr('הכנתי הצעה לתכנון מחדש מהיום, לפי מה שנשאר. היא תחליף את התוכנית הקודמת רק אם תאשר/י.'));
     moveFocus('draft-title');
   });
   $('chat-form').addEventListener('submit', onChat);
@@ -943,9 +945,9 @@
   }
 
   $('sample-btn').addEventListener('click', function () {
-    if (state.tasks.length && !confirm('נתוני הדוגמה יחליפו את הנתונים הקיימים בחשבון. להמשיך?')) return;
+    if (state.tasks.length && !confirm(tr('נתוני הדוגמה יחליפו את הנתונים הקיימים בחשבון. להמשיך?'))) return;
     replaceState(Data.fromSample(window.Studeniqu.sampleData, today()));
-    dataMsg('נטענו נתוני דוגמה.');
+    dataMsg(tr('נטענו נתוני דוגמה.'));
   });
 
   $('export-btn').addEventListener('click', function () {
@@ -955,7 +957,7 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    dataMsg('הנתונים יוצאו לקובץ.');
+    dataMsg(tr('הנתונים יוצאו לקובץ.'));
   });
 
   $('import-btn').addEventListener('click', function () { $('import-file').click(); });
@@ -968,11 +970,11 @@
     reader.onload = function () {
       try {
         var next = Data.parseImport(JSON.parse(reader.result));
-        if (state.tasks.length && !confirm('הייבוא יחליף את הנתונים הקיימים (' + next.tasks.length + ' משימות בקובץ). להמשיך?')) return;
+        if (state.tasks.length && !confirm(tr('הייבוא יחליף את הנתונים הקיימים ({n} משימות בקובץ). להמשיך?', { n: next.tasks.length }))) return;
         replaceState(next);
-        dataMsg('יובאו ' + next.tasks.length + ' משימות.');
+        dataMsg(tr('יובאו {n} משימות.', { n: next.tasks.length }));
       } catch (err) {
-        dataMsg('הייבוא נכשל: ' + (err instanceof SyntaxError ? 'הקובץ אינו JSON תקין.' : err.message));
+        dataMsg(tr('הייבוא נכשל: {why}', { why: err instanceof SyntaxError ? tr('הקובץ אינו JSON תקין.') : err.message }));
       }
     };
     reader.readAsText(file);
@@ -1006,7 +1008,7 @@
 
   function sylCount() {
     var n = sylRows.filter(function (r) { return r.selected; }).length;
-    $('syl-add').textContent = n ? 'הוספת ' + Syl.countText(n) : 'הוספה';
+    $('syl-add').textContent = n ? tr('הוספת {what}', { what: Syl.countText(n) }) : tr('הוספה');
     $('syl-add').disabled = !n;
   }
 
@@ -1020,7 +1022,7 @@
       } }, attrs));
       input.value = r[key];
       return el('label', null, [
-        el('span', null, [document.createTextNode(label), el('span', { class: 'visually-hidden', text: ' של ' + name })]),
+        el('span', null, [document.createTextNode(label), el('span', { class: 'visually-hidden', text: ' ' + tr('של {name}', { name: name }) })]),
         input
       ]);
     };
@@ -1031,19 +1033,26 @@
     return el('li', { class: 'syl-item' }, [
       el('label', { class: 'inline syl-pick' }, [box, title]),
       el('div', { class: 'syl-fields' }, [
-        field('מועד הגשה', 'due', { type: 'date' }),
-        field('שעות עבודה', 'hours', { type: 'number', min: '0', max: '200', step: '0.5', placeholder: 'לא חובה' })
+        field(tr('מועד הגשה'), 'due', { type: 'date' }),
+        field(tr('שעות עבודה'), 'hours', { type: 'number', min: '0', max: '200', step: '0.5', placeholder: tr('לא חובה') })
       ]),
       r.note ? el('p', { class: 'syl-note', text: Syl.noteText(r.note) }) : null,
       el('details', null, [
-        el('summary', null, [document.createTextNode('מקור ועריכה'), el('span', { class: 'visually-hidden', text: ' של ' + name })]),
-        r.source ? el('p', { class: 'muted small', text: 'במסמך: "' + r.source + '"' }) : null,
+        el('summary', null, [document.createTextNode(tr('מקור ועריכה')), el('span', { class: 'visually-hidden', text: ' ' + tr('של {name}', { name: name }) })]),
+        r.source ? el('p', { class: 'muted small', text: tr('במסמך: "{source}"', { source: r.source }) }) : null,
         el('div', { class: 'syl-fields' }, [
-          field('כותרת', 'title', { maxlength: '120' }),
-          field('קורס', 'course', { maxlength: '80' })
+          field(tr('כותרת'), 'title', { maxlength: '120' }),
+          field(tr('קורס'), 'course', { maxlength: '80' })
         ])
       ])
     ]);
+  }
+
+  function renderSylRows() {
+    var list = $('syl-list');
+    list.textContent = '';
+    sylRows.forEach(function (r, i) { list.appendChild(renderSylRow(r, i)); });
+    sylCount();
   }
 
   function fileError() { return Object.assign(new Error('file'), { status: 415 }); }
@@ -1088,14 +1097,14 @@
     e.preventDefault();
     var file = $('syl-file').files[0];
     var text = $('syl-text').value.trim();
-    if (!file && !text) { sylStatus('בחרו קובץ או הדביקו טקסט.'); return; }
-    if (file && text) { sylStatus('בחרו אחד מהשניים: קובץ או טקסט.'); return; }
+    if (!file && !text) { sylStatus(tr('בחרו קובץ או הדביקו טקסט.')); return; }
+    if (file && text) { sylStatus(tr('בחרו אחד מהשניים: קובץ או טקסט.')); return; }
     var problem = file ? Syl.fileProblem(file) : '';
     if (problem) { sylStatus(problem); return; }
     var run = ++sylRun;
     $('syl-review').hidden = true;
     sylBusy(true);
-    sylStatus('קורא את המסמך…');
+    sylStatus(tr('קורא את המסמך…'));
     var ready = !file ? Promise.resolve({ text: text }) :
       (Syl.isImage(file) ? shrinkImage(file) : Syl.isWord(file) ? slimWord(file) : Promise.resolve(file)).then(toBase64).then(function (data) { return { file: data }; });
     ready.then(function (doc) {
@@ -1107,10 +1116,7 @@
       sylStatus(Syl.foundText(sylRows.length));
       if (!sylRows.length) return;
       sylError('');
-      var list = $('syl-list');
-      list.textContent = '';
-      sylRows.forEach(function (r, i) { list.appendChild(renderSylRow(r, i)); });
-      sylCount();
+      renderSylRows();
       $('syl-review').hidden = false;
       $('syl-form').hidden = true; // one step at a time keeps the screen short; cancel brings it back
       moveFocus('syl-review-title');
@@ -1143,7 +1149,7 @@
 
   $('syl-cancel').addEventListener('click', function () {
     resetSyllabus();
-    sylStatus('לא נוספו משימות.');
+    sylStatus(tr('לא נוספו משימות.'));
     $('syl-file').focus();
   });
 
@@ -1159,18 +1165,20 @@
   function formatTime(d) {
     if (!(d instanceof Date)) d = new Date(d);
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return d.getDate() + '.' + (d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return I.shortDate(P.toISO(d)) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
+  var noteRows = [];
   function renderNotes(rows) {
     var list = $('note-list');
+    noteRows = rows || [];
     list.textContent = '';
-    (rows || []).forEach(function (n) {
+    noteRows.forEach(function (n) {
       list.appendChild(el('li', null, [
         el('span', { class: 'note-body', text: n.body }),
         el('span', { class: 'muted small', text: formatTime(n.created_at) }),
-        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת פתק', onclick: function () {
-          Cloud.deleteNote(n.id).catch(function () { notesStatus('המחיקה נכשלה.'); });
+        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': tr('מחיקת פתק'), onclick: function () {
+          Cloud.deleteNote(n.id).catch(function () { notesStatus(tr('המחיקה נכשלה.')); });
         } })
       ]));
     });
@@ -1193,19 +1201,19 @@
 
   function startNotes() {
     if (!window.NeonRealtime || notesSub) return;
-    notesStatus('מתחבר…');
+    notesStatus(tr('מתחבר…'));
     Cloud.sealNotes().then(function (sealed) {
       rtClient = rtClient || window.NeonRealtime.createRealtimeClient({ url: window.Studeniqu.config.realtimeUrl });
       notesSub = rtClient.subscribe(sealed);
       notesSub.onChange(function (snap) {
         var s = snap.status;
-        notesStatus(s === 'live' ? 'מחובר · מתעדכן בזמן אמת' : s === 'stale' ? 'מתעדכן…' :
-          s === 'error' ? 'העדכונים החיים נעצרו. רעננו את הדף.' : s === 'closed' ? '' : 'מתחבר…');
+        notesStatus(s === 'live' ? tr('מחובר · מתעדכן בזמן אמת') : s === 'stale' ? tr('מתעדכן…') :
+          s === 'error' ? tr('העדכונים החיים נעצרו. רעננו את הדף.') : s === 'closed' ? '' : tr('מתחבר…'));
         if (snap.data) renderNotes(snap.data);
       });
       scheduleRenew(sealed.expiresAt);
     }, function (err) {
-      notesStatus(err && err.status === 503 ? 'Realtime עדיין לא מוגדר בשרת.' : 'לא הצלחנו להתחבר לעדכונים החיים.');
+      notesStatus(err && err.status === 503 ? tr('Realtime עדיין לא מוגדר בשרת.') : tr('לא הצלחנו להתחבר לעדכונים החיים.'));
     });
   }
 
@@ -1216,7 +1224,7 @@
     $('note-input').value = '';
     // No local copy: the note appears through the live query once the write commits.
     Cloud.addNote(crypto.randomUUID(), body).catch(function () {
-      notesStatus('הפתק לא נשמר. נסו שוב.');
+      notesStatus(tr('הפתק לא נשמר. נסו שוב.'));
       $('note-input').value = body;
     });
   });
@@ -1252,12 +1260,18 @@
     reset: { title: 'בחירת סיסמה חדשה', submit: 'שמירת הסיסמה והתחברות' }
   };
 
+  /* The texts of the sign-in form for the current mode (also after a language change, which keeps what was typed). */
+  function labelAuth() {
+    $('auth-title').textContent = tr(AUTH_MODES[authMode].title);
+    $('auth-submit').textContent = tr(AUTH_MODES[authMode].submit);
+    $('password-label').textContent = authMode === 'reset' ? tr('סיסמה חדשה (לפחות 8 תווים)') : tr('סיסמה');
+  }
+
   function setAuthMode(mode) {
     authMode = mode;
+    labelAuth();
     var signup = mode === 'signup', reset = mode === 'reset';
     var recovery = reset || mode === 'forgot';
-    $('auth-title').textContent = AUTH_MODES[mode].title;
-    $('auth-submit').textContent = AUTH_MODES[mode].submit;
     $('auth-tabs').hidden = recovery;
     $('name-field').hidden = !signup;
     // A hidden required field would silently block the form, so "required" follows the mode.
@@ -1267,7 +1281,6 @@
     $('auth-password').required = mode !== 'forgot';
     $('auth-password').value = '';
     $('auth-code').value = '';
-    $('password-label').textContent = reset ? 'סיסמה חדשה (לפחות 8 תווים)' : 'סיסמה';
     $('auth-password').setAttribute('autocomplete', mode === 'signin' ? 'current-password' : 'new-password');
     $('auth-email').readOnly = reset; // the code belongs to this address
     $('forgot-btn').hidden = mode !== 'signin';
@@ -1287,14 +1300,14 @@
     show('loading');
     return Cloud.loadState().then(function (remote) {
       var local = remote.saved ? null : readLocal();
-      var migrate = !!local && confirm('נמצאו ' + local.tasks.length +
-        ' משימות שנשמרו בדפדפן הזה לפני ההתחברות. להעביר אותן לחשבון שלך?');
+      var migrate = !!local && confirm(tr('נמצאו {n} משימות שנשמרו בדפדפן הזה לפני ההתחברות. להעביר אותן לחשבון שלך?', { n: local.tasks.length }));
       state = migrate ? local : remote.saved ? {
         tasks: remote.tasks,
         availability: Object.assign({}, defaultAvailability, remote.availability || {}),
         approvedPlan: remote.approvedPlan || null,
         planningSessions: remote.planningSessions || []
       } : emptyState();
+      Data.relabelSample(state, window.Studeniqu.sampleData); // shown in the chosen language; saved with the next change
       aiOn = remote.aiPlanning === true;
       aiPending = null;
       $('ai-note').hidden = !aiOn;
@@ -1310,7 +1323,7 @@
       show('app');
       renderAvailability();
       render();
-      syncStatus(remote.saved ? 'נטען מהחשבון ✓' : '');
+      syncStatus(remote.saved ? tr('נטען מהחשבון ✓') : '');
       startNotes();
       if (migrate) {
         clearLocalAfterSave = true;
@@ -1337,15 +1350,14 @@
   function sendResetCode(email) {
     return Cloud.requestPasswordReset(email).then(function () {
       setAuthMode('reset');
-      authInfo('אם יש חשבון עם האימייל הזה, שלחנו אליו קוד. בדקו גם בתיקיית הספאם. ' +
-        'לא הגיע קוד? ייתכן שעוד לא נרשמתם באתר הזה: חזרו ובחרו "הרשמה".');
+      authInfo(tr('אם יש חשבון עם האימייל הזה, שלחנו אליו קוד. בדקו גם בתיקיית הספאם. לא הגיע קוד? ייתכן שעוד לא נרשמתם באתר הזה: חזרו ובחרו "הרשמה".'));
       $('auth-code').focus();
     });
   }
 
   function signedIn(u) {
     if (!u) {
-      authError('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.');
+      authError(tr('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.'));
       return;
     }
     $('auth-form').reset();
@@ -1381,7 +1393,7 @@
         // From here the new password is saved, so a failed sign-in must not look like a failed reset.
         return Cloud.signIn(email, password).then(signedIn, function (err) {
           setAuthMode('signin');
-          authInfo('הסיסמה הוחלפה. התחברו עם הסיסמה החדשה.');
+          authInfo(tr('הסיסמה הוחלפה. התחברו עם הסיסמה החדשה.'));
           authError(Cloud.authMessage(err));
         });
       });
@@ -1389,7 +1401,7 @@
   });
 
   $('signout-btn').addEventListener('click', function () {
-    if ((pending || saving) && !confirm('יש שינויים שעדיין לא נשמרו. לצאת בכל זאת?')) return;
+    if ((pending || saving) && !confirm(tr('יש שינויים שעדיין לא נשמרו. לצאת בכל זאת?'))) return;
     clearTimeout(saveTimer);
     pending = false;
     clearTimeout(renewTimer);
@@ -1415,6 +1427,58 @@
     });
   }
 
+  /* ---------- language: Hebrew, English or Arabic, for the whole page ---------- */
+
+  function showLanguage() {
+    document.querySelectorAll('#lang-switch button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.value === I.lang()));
+    });
+    $('lang-switch').setAttribute('data-lang', I.lang());
+  }
+
+  /* Messages already on the page. What the student or the AI model wrote stays as it was written. */
+  var MESSAGES = ['sync-status', 'data-msg', 'auth-error', 'auth-info', 'syl-status', 'syl-error', 'notes-status', 'voice-status', 'toast-text'];
+
+  function refreshLanguage() {
+    I.translatePage();
+    showLanguage();
+    labelAuth();
+    MESSAGES.forEach(function (id) { $(id).textContent = I.again($(id).textContent); });
+    document.querySelectorAll('#chat-log .msg.bot').forEach(function (m) { m.textContent = I.again(m.textContent); });
+    if (suggestion) suggestion.error = I.again(suggestion.error);
+    $('task-submit').textContent = editingId ? tr('שמירת שינויים') : tr('הוספת משימה');
+    $('voice-label').textContent = recognizer && recognizer.listening() ? tr('עצירה') : tr('דיבור');
+    renderSortOptions();
+    $('np-exam-days').textContent = '';
+    $('np-deadline-days').textContent = '';
+    if ($('app-view').hidden) return;
+    Data.relabelSample(state, window.Studeniqu.sampleData);
+    renderAvailability();
+    renderSylRows();
+    renderNotes(noteRows);
+    if (draft) {
+      draft.plan = P.buildPlan(state.tasks, state.availability, draft.options, today());
+      renderDraftNotes(draft.plan);
+      renderDays($('draft-days'), draft.plan);
+    }
+    render();
+  }
+
+  $('lang-switch').addEventListener('click', function (e) {
+    var button = e.target.closest('button');
+    if (!button || button.value === I.lang()) return;
+    if (recognizer) recognizer.stop(); // it was listening in the previous language
+    I.set(button.value);
+    refreshLanguage();
+    $('lang-status').textContent = tr('השפה הוחלפה לעברית.');
+    document.body.classList.remove('lang-changed');
+    void document.body.offsetWidth; // restarts the fade
+    document.body.classList.add('lang-changed');
+  });
+
+  I.start(document.body);
+  I.translatePage();
+  showLanguage();
   setupVoice();
   start();
 })();
