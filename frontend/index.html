@@ -139,9 +139,14 @@
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="שם משימה או קורס">
         </label>
+        <fieldset class="status-filter">
+          <legend>סינון לפי סטטוס</legend>
+          <div id="status-filter" class="status-filter-options"></div>
+        </fieldset>
+        <p id="task-result-count" class="muted result-count" role="status"></p>
         <ul id="task-list" class="task-list"></ul>
         <p id="task-empty" class="muted">עדיין אין משימות.</p>
-        <p id="task-no-results" class="muted" hidden>לא נמצאו משימות שמתאימות לחיפוש.</p>
+        <p id="task-no-results" class="muted" hidden>לא נמצאו משימות שמתאימות לחיפוש או לסינון.</p>
       </section>
 
       <!-- Planner -->
@@ -152,6 +157,7 @@
           <summary>זמינות קבועה (שעות פנויות ללמידה בכל יום)</summary>
           <div id="availability" class="avail-grid"></div>
           <p class="muted avail-total" role="status">סה״כ שעות פנויות בשבוע: <strong id="avail-total">0</strong></p>
+          <p id="week-load" class="week-load" role="status"></p>
         </details>
 
         <div class="plan-controls">
