@@ -324,6 +324,39 @@
       });
     });
 
+    /* ---------- reset: the very last, because it empties the data in the page ---------- */
+
+    test('reset: nothing is deleted without the second click, and the backup is offered first', function () {
+      var tasks = $('task-list').textContent, files = [], click = win.HTMLAnchorElement.prototype.click;
+      win.HTMLAnchorElement.prototype.click = function () { files.push(this.download); };
+      try {
+        $('reset-btn').click();
+        ok($('reset-dialog').open);
+        eq(doc.activeElement.id, 'reset-cancel', 'the safe button has the focus');
+        eq(window.StudeniquA11y.audit(doc), []);
+        $('reset-backup').click();
+        ok(/backup.*json$/.test(files[0]) && /גיבוי/.test($('reset-status').textContent));
+        $('reset-cancel').click();
+      } finally { win.HTMLAnchorElement.prototype.click = click; }
+      ok(!$('reset-dialog').open);
+      eq($('task-list').textContent, tasks);
+    });
+
+    test('reset: empties and saves the tasks, the plan, the availability and the achievements', function () {
+      win.AI.saves = 0;
+      $('reset-btn').click();
+      $('reset-confirm').click();
+      ok(!$('reset-dialog').open);
+      eq($('task-list').children.length, 0);
+      ok($('approved').hidden && $('draft').hidden);
+      ok(/^0 /.test($('ach-count').textContent), $('ach-count').textContent);
+      eq(doc.activeElement.id, 'tasks-title');
+      return new Promise(function (r) { setTimeout(r, 700); }).then(function () {
+        eq(win.AI.saves, 1);
+        eq([win.AI.saved.tasks, win.AI.saved.approvedPlan, win.AI.saved.planningSessions, win.AI.saved.availability[0]], [[], null, [], 3]);
+      });
+    });
+
     return chain;
   }
 

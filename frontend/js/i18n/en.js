@@ -23,8 +23,14 @@
     'טוען…': 'Loading…',
     'סיכום': 'Summary',
     'סגירת ההודעה': 'Close message',
-    'הנתונים נשמרים בחשבון שלך במסד הנתונים (Neon). את התוכנית בונה אלגוריתם לפי המועדים והזמינות. בקשות שינוי מובנות בעזרת מודל AI כשהוא זמין, ואחרת בזיהוי פקודות (ראו docs/PLAN.md).':
-      'Your data is saved to your account in the database (Neon). An algorithm builds the plan from your due dates and free hours. Change requests are understood with an AI model when it is available, and otherwise as commands (see docs/PLAN.md).',
+    'הנתונים נשמרים בחשבון שלך. הצעות ה-AI נשמרות רק אחרי שאישרת אותן.': 'Your data is saved in your account. AI suggestions are saved only after you approve them.',
+    'איפוס הנתונים': 'Reset my data',
+    'יימחקו לתמיד: כל המשימות, התוכנית המאושרת, הזמינות, הפתקים, מדידות הזמן וההישגים.': 'This permanently deletes all your tasks, approved plan, availability, notes, planning times and achievements.',
+    'החשבון נשאר, עם אותם אימייל וסיסמה. אפשר להוריד קודם גיבוי. הפתקים וההישגים לא נכללים בו.': 'Your account stays, with the same email and password. You can download a backup first. It does not include notes or achievements.',
+    'הורדת גיבוי': 'Download backup',
+    'מחיקת הכול': 'Delete everything',
+    'הנתונים אופסו. אפשר להתחיל מחדש.': 'Your data was reset. You can start fresh.',
+    'ייתכן שחלק מהפתקים לא נמחקו. אפשר למחוק אותם כאן.': 'Some notes may not have been deleted. You can delete them here.',
 
     /* ---------- notifications ---------- */
     'התראות': 'Notifications',
@@ -195,14 +201,12 @@
 
     /* ---------- charts ---------- */
     'גרפים': 'Charts',
-    'ניסיוני': 'Experimental',
     'הצגת גרפים': 'Show charts',
     'תצוגת טבלה': 'Show as tables',
     'שעות מתוכננות לפי יום': 'Planned hours by day',
     '(התוכנית המאושרת; הרקע = שעות פנויות)': '(approved plan; background = free hours)',
     'משימות לפי סטטוס': 'Tasks by status',
     'שעות למידה שנותרו לפי קורס': 'Study hours left by course',
-    'מאפיין ניסיוני: הגרפים מחושבים מהנתונים שלך ועשויים להשתנות.': 'Experimental: the charts are calculated from your data and may change.',
     'ללא קורס': 'No course',
     '{day}: {planned} {unit} מתוך {capacity} פנויות': '{day}: {planned} {unit} of {capacity} free',
     'אין עדיין תוכנית מאושרת.': 'No approved plan yet.',

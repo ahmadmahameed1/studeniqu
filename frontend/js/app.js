@@ -965,9 +965,40 @@
     dataMsg(tr('קובץ האקסל ירד למחשב.'));
   });
 
-  $('export-btn').addEventListener('click', function () {
+  function backup() {
     download(JSON.stringify(Data.toExport(state), null, 2), 'application/json', 'studeniqu-backup-' + today() + '.json');
-    dataMsg(tr('קובץ הגיבוי ירד למחשב. אפשר לטעון אותו ב"שחזור מגיבוי".'));
+    return tr('קובץ הגיבוי ירד למחשב. אפשר לטעון אותו ב"שחזור מגיבוי".');
+  }
+
+  $('export-btn').addEventListener('click', function () { dataMsg(backup()); });
+
+  /* Reset: an empty account, as after sign-up. The account itself and the reminder preferences stay. */
+  function resetAll() {
+    var notes = noteRows.slice(), loaded = notesLoaded;
+    try { localStorage.removeItem(achKey()); } catch (e) { /* storage blocked */ }
+    notifSave({ prefs: notifStore().prefs, read: {} });
+    aiPending = null;
+    suggestion = null;
+    resetSyllabus();
+    $('task-search').value = '';
+    statusFilter = 'all';
+    dataMsg('');
+    replaceState(emptyState());
+    showToast(tr('הנתונים אופסו. אפשר להתחיל מחדש.'));
+    Promise.all(notes.map(function (n) { return Cloud.deleteNote(n.id); })).then(function () { return loaded; }, function () { return false; })
+      .then(function (ok) { if (!ok) notesStatus(tr('ייתכן שחלק מהפתקים לא נמחקו. אפשר למחוק אותם כאן.')); });
+  }
+
+  $('reset-btn').addEventListener('click', function () {
+    $('reset-status').textContent = '';
+    $('reset-dialog').showModal();
+  });
+  $('reset-cancel').addEventListener('click', function () { $('reset-dialog').close(); });
+  $('reset-backup').addEventListener('click', function () { $('reset-status').textContent = backup(); });
+  $('reset-confirm').addEventListener('click', function () {
+    $('reset-dialog').close();
+    resetAll();
+    moveFocus('tasks-title');
   });
 
   $('import-btn').addEventListener('click', function () { $('import-file').click(); });
@@ -1179,6 +1210,7 @@
   }
 
   var noteRows = [];
+  var notesLoaded = false; // the live query has answered, so noteRows is the full list
   function renderNotes(rows) {
     var list = $('note-list');
     noteRows = rows || [];
@@ -1219,7 +1251,7 @@
         var s = snap.status;
         notesStatus(s === 'live' ? tr('מחובר · מתעדכן בזמן אמת') : s === 'stale' ? tr('מתעדכן…') :
           s === 'error' ? tr('העדכונים החיים נעצרו. רעננו את הדף.') : s === 'closed' ? '' : tr('מתחבר…'));
-        if (snap.data) renderNotes(snap.data);
+        if (snap.data) { notesLoaded = true; renderNotes(snap.data); }
       });
       scheduleRenew(sealed.expiresAt);
     }, function (err) {
