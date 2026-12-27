@@ -247,7 +247,7 @@
     };
 
     test('i18n: every text in the page and in the code is translated, with the same placeholders', function () {
-      var files = ['planner', 'achievements', 'notify', 'motivation', 'search', 'suggest', 'syllabus', 'metrics', 'charts', 'data', 'cloud', 'app', 'chat', 'voice'];
+      var files = ['planner', 'achievements', 'notify', 'motivation', 'search', 'suggest', 'syllabus', 'metrics', 'charts', 'data', 'excel', 'cloud', 'app', 'chat', 'voice'];
       var I = win.Studeniqu.i18n;
       var holes = function (s) { return (s.match(/\{\w+\}/g) || []).sort().join(); };
       return Promise.all(['../index.html', '../data/sample-data.js'].concat(files.map(function (f) { return '../js/' + f + '.js'; }))
@@ -257,9 +257,9 @@
         ok(keys.length > 100, 'page texts');
         texts.slice(1).forEach(function (code, i) {
           // The command words in chat.js and voice.js are not shown, so there only tr('...') counts.
-          var only = i > 12 ? /\btr\($/ : /(^|[^\[])$/;
+          var only = i > 13 ? /\btr\($/ : /(^|[^\[])$/;
           code.replace(/\r\n/g, '\n').replace(/\n\s*description: .*/, '').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, function (m, at, all) {
-            if (m[0] === "'" && HEBREW.test(m) && (i <= 12 || only.test(all.slice(0, at)))) keys.push(m.slice(1, -1).replace(/\\n/g, '\n').replace(/\\'/g, "'"));
+            if (m[0] === "'" && HEBREW.test(m) && (i <= 13 || only.test(all.slice(0, at)))) keys.push(m.slice(1, -1).replace(/\\n/g, '\n').replace(/\\'/g, "'"));
             return m;
           });
         });

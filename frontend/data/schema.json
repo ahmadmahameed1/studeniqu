@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "STUDENIQU export",
-  "description": "The format of the file the app exports and imports (ייצוא / ייבוא נתונים).",
+  "description": "The format of the file the app saves and restores (גיבוי / שחזור מגיבוי).",
   "type": "object",
   "required": ["app", "version", "tasks", "availability"],
   "properties": {
