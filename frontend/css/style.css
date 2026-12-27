@@ -43,7 +43,15 @@
   --shadow-hover: 0 2px 4px rgba(120, 60, 20, .08), 0 12px 32px rgba(255, 107, 107, .16);
   --focus: var(--lilac-ink);
 
+  /* main title gradient (each stop >= 4.5:1 on --bg) and its glow */
+  --title-1: #B0461A;
+  --title-2: #B32626;
+  --title-3: #6447C9;
+  --title-glow: rgba(255, 107, 107, .22);
+  --title-glow-strong: rgba(255, 107, 107, .4);
+
   --font-display: "Rubik", "Segoe UI", Arial, sans-serif;
+  --font-title: "Fredoka", "Rubik", "Segoe UI", Arial, sans-serif;
   --font-body: "Assistant", "Segoe UI", Arial, sans-serif;
   --radius: 18px;
   --radius-sm: 12px;
@@ -68,6 +76,12 @@
     --sun-soft: #3A3120;
     --teal-soft: #1D3533;
     --lilac-soft: #2D2641;
+
+    --title-1: #FFA877;
+    --title-2: #FF9494;
+    --title-3: #C6B4FF;
+    --title-glow: rgba(255, 138, 76, .28);
+    --title-glow-strong: rgba(255, 138, 76, .5);
 
     --chip: #33251E;
     --field: #211814;
@@ -120,12 +134,61 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 
 /* ---------- header ---------- */
 .topbar { padding: 22px 16px 8px; max-width: 1200px; margin: 0 auto; }
-.topbar h1 { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: .5px; display: flex; align-items: center; gap: 10px; color: var(--text); }
-.topbar h1::before {
-  content: ""; width: 28px; height: 28px; border-radius: 9px; flex: none;
-  background: var(--grad-warm); box-shadow: 0 4px 12px rgba(255, 107, 107, .35);
+
+/* Main title, centered: bold Fredoka (rounded; Latin and Hebrew) with a gradient in the deep "-ink" tones
+   (each stop keeps >= 4.5:1 on --bg, see --title-* and PALETTE in tests/a11y.test.js), a soft glow,
+   an entry animation and a hover shimmer. Motion only runs when the user has not asked for reduced motion. */
+.brand {
+  margin: 0; display: flex; justify-content: center; align-items: center; gap: clamp(10px, 2vw, 14px);
+  font-family: var(--font-title); font-weight: 700; line-height: 1.1;
+  font-size: clamp(2rem, 1.4rem + 3vw, 3rem); letter-spacing: clamp(.02em, .5vw, .06em);
+  color: var(--text); cursor: default;
 }
-.tagline { margin: 2px 0 0; color: var(--muted); }
+.brand::before { /* logo mark */
+  content: ""; flex: none; width: .9em; height: .9em; border-radius: .3em;
+  background: var(--grad-warm);
+  box-shadow: 0 4px 14px rgba(255, 107, 107, .38), inset 0 1px 0 rgba(255, 255, 255, .45);
+  transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), box-shadow .35s ease;
+}
+.brand-text {
+  display: inline-block;
+  color: var(--title-1); /* solid fallback when gradient text is not supported */
+  filter: drop-shadow(0 2px 10px var(--title-glow));
+  transition: filter .35s ease, transform .35s ease;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .brand-text {
+    background: linear-gradient(100deg, var(--title-1) 0%, var(--title-2) 25%, var(--title-3) 50%, var(--title-2) 75%, var(--title-1) 100%);
+    background-size: 200% 100%; background-position: 0% 50%;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent;
+    transition: background-position .8s ease, filter .35s ease, transform .35s ease;
+  }
+}
+.brand:hover .brand-text { background-position: 100% 50%; filter: drop-shadow(0 3px 16px var(--title-glow-strong)); transform: translateY(-1px); }
+.brand:hover::before { transform: rotate(-12deg) scale(1.08); box-shadow: 0 6px 20px rgba(255, 107, 107, .5), inset 0 1px 0 rgba(255, 255, 255, .45); }
+
+.tagline {
+  margin: 6px 0 0; color: var(--muted); font-weight: 600; font-size: clamp(.95rem, .9rem + .3vw, 1.08rem);
+  display: flex; justify-content: center; align-items: center; gap: 10px; text-align: center;
+}
+.tagline::before, .tagline::after { /* short accent lines on both sides */
+  content: ""; width: 28px; height: 3px; border-radius: 3px; flex: none; background: var(--grad-warm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand::before { animation: brand-pop .7s cubic-bezier(.34, 1.56, .64, 1) both; }
+  .brand-text { animation: brand-in .8s cubic-bezier(.22, 1, .36, 1) .08s both; }
+  .tagline { animation: brand-in .8s cubic-bezier(.22, 1, .36, 1) .2s both; }
+}
+@keyframes brand-in { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; } }
+@keyframes brand-pop { from { opacity: 0; transform: scale(.4) rotate(-30deg); } to { opacity: 1; transform: none; } }
+
+/* Windows high contrast: drop the gradient so the text keeps the system text color. */
+@media (forced-colors: active) {
+  .brand-text { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; filter: none; }
+  .brand::before, .tagline::before, .tagline::after { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+}
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .toolbar .btn { font-size: .92rem; padding: 7px 14px; }
 
