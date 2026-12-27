@@ -8,18 +8,20 @@
   var MAX_TASKS = 500;                  // same as backend/src/app.ts
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+  function tr(key, values) { return root.Studeniqu.i18n.t(key, values); }
+
   function isImage(file) { return /^image\//.test(file.type || '') || /\.(jpe?g|png|webp|heic)$/i.test(file.name || ''); }
 
   function isWord(file) { return /\.docx$/i.test(file.name || ''); }
 
-  /* Hebrew message for a file we can't send, or '' when it is fine. */
+  /* Message for a file we can't send, or '' when it is fine. */
   function fileProblem(file) {
     var name = file.name || '';
-    if (isImage(file)) return file.size > MAX_PHOTO_BYTES ? 'התמונה גדולה מדי (עד 20MB).' : '';
-    if (/\.doc$/i.test(name)) return 'קובץ Word ישן (doc). שמרו אותו כ-docx או כ-PDF.';
-    if (!/\.(pdf|docx)$/i.test(name) && file.type !== 'application/pdf') return 'אפשר להעלות PDF, Word (docx) או תמונה.';
-    if (isWord(file)) return file.size > MAX_WORD_BYTES ? 'הקובץ גדול מדי (עד 30MB). אפשר להדביק את הטקסט במקום.' : '';
-    return file.size > MAX_FILE_BYTES ? 'הקובץ גדול מדי (עד 3MB). אפשר להדביק את הטקסט במקום.' : '';
+    if (isImage(file)) return file.size > MAX_PHOTO_BYTES ? tr('התמונה גדולה מדי (עד 20MB).') : '';
+    if (/\.doc$/i.test(name)) return tr('קובץ Word ישן (doc). שמרו אותו כ-docx או כ-PDF.');
+    if (!/\.(pdf|docx)$/i.test(name) && file.type !== 'application/pdf') return tr('אפשר להעלות PDF, Word (docx) או תמונה.');
+    if (isWord(file)) return file.size > MAX_WORD_BYTES ? tr('הקובץ גדול מדי (עד 30MB). אפשר להדביק את הטקסט במקום.') : '';
+    return file.size > MAX_FILE_BYTES ? tr('הקובץ גדול מדי (עד 3MB). אפשר להדביק את הטקסט במקום.') : '';
   }
 
   /*
@@ -66,11 +68,11 @@
 
   function errorText(status) {
     return {
-      413: 'המסמך גדול מדי. נסו קובץ קטן יותר, או העתיקו רק את החלק של המטלות.',
-      415: 'לא הצלחנו לפתוח את הקובץ. ייתכן שהוא פגום, ריק או נעול בסיסמה. אפשר להדביק את הטקסט במקום.',
-      422: 'המסמך ארוך מדי (עד 20 עמודים). הדביקו רק את החלק של המטלות.',
-      429: 'הגעת למספר המסמכים שאפשר לקרוא היום. אפשר להוסיף משימות ידנית, או לנסות שוב מחר.'
-    }[status] || 'לא הצלחנו לקרוא את המסמך כרגע. נסו שוב בעוד כמה דקות, או הוסיפו את המשימות ידנית.';
+      413: tr('המסמך גדול מדי. נסו קובץ קטן יותר, או העתיקו רק את החלק של המטלות.'),
+      415: tr('לא הצלחנו לפתוח את הקובץ. ייתכן שהוא פגום, ריק או נעול בסיסמה. אפשר להדביק את הטקסט במקום.'),
+      422: tr('המסמך ארוך מדי (עד 20 עמודים). הדביקו רק את החלק של המטלות.'),
+      429: tr('הגעת למספר המסמכים שאפשר לקרוא היום. אפשר להוסיף משימות ידנית, או לנסות שוב מחר.')
+    }[status] || tr('לא הצלחנו לקרוא את המסמך כרגע. נסו שוב בעוד כמה דקות, או הוסיפו את המשימות ידנית.');
   }
 
   function same(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
@@ -96,7 +98,7 @@
     past: 'התאריך כבר עבר.',
     guessed: 'השנה לא כתובה במסמך. כדאי לבדוק.'
   };
-  function noteText(note) { return NOTES[note] || ''; }
+  function noteText(note) { return NOTES[note] ? tr(NOTES[note]) : ''; }
 
   /*
    * The approved rows as new tasks. Returns { tasks } or { error, row, field } for the first row to correct.
@@ -108,29 +110,29 @@
       var r = rows[i];
       if (!r.selected) continue;
       var title = r.title.trim().slice(0, 120);
-      if (!title) return { error: 'חסרה כותרת לאחת המשימות שסומנו.', row: i, field: 'title' };
-      if (!DATE_RE.test(r.due)) return { error: 'חסר מועד הגשה למשימה "' + title + '".', row: i, field: 'due' };
+      if (!title) return { error: tr('חסרה כותרת לאחת המשימות שסומנו.'), row: i, field: 'title' };
+      if (!DATE_RE.test(r.due)) return { error: tr('חסר מועד הגשה למשימה "{title}".', { title: title }), row: i, field: 'due' };
       var hours = r.hours === '' ? null : Number(r.hours);
-      if (hours !== null && !(hours >= 0 && hours <= 200)) return { error: 'המשך של "' + title + '" צריך להיות בין 0 ל-200 שעות.', row: i, field: 'hours' };
+      if (hours !== null && !(hours >= 0 && hours <= 200)) return { error: tr('המשך של "{title}" צריך להיות בין 0 ל-200 שעות.', { title: title }), row: i, field: 'hours' };
       tasks.push({ id: newId(), title: title, course: r.course.trim().slice(0, 80), due: r.due, estHours: hours, status: 'todo', subtasks: [] });
     }
-    if (!tasks.length) return { error: 'לא סומנו משימות להוספה.', row: -1 };
-    if (existing + tasks.length > MAX_TASKS) return { error: 'אפשר לשמור עד ' + MAX_TASKS + ' משימות. סמנו פחות משימות.', row: -1 };
+    if (!tasks.length) return { error: tr('לא סומנו משימות להוספה.'), row: -1 };
+    if (existing + tasks.length > MAX_TASKS) return { error: tr('אפשר לשמור עד {n} משימות. סמנו פחות משימות.', { n: MAX_TASKS }), row: -1 };
     return { tasks: tasks };
   }
 
-  function countText(n) { return n === 1 ? 'משימה אחת' : n + ' משימות'; }
+  function countText(n) { return n === 1 ? tr('משימה אחת') : tr('{n} משימות', { n: n }); }
 
   function foundText(n) {
-    return n === 0 ? 'לא נמצאו מטלות או מבחנים במסמך.' :
-      (n === 1 ? 'נמצאה משימה אחת.' : 'נמצאו ' + n + ' משימות.') + ' סמנו מה להוסיף. עוד לא נשמר.';
+    return n === 0 ? tr('לא נמצאו מטלות או מבחנים במסמך.') :
+      root.Studeniqu.i18n.join([n === 1 ? tr('נמצאה משימה אחת.') : tr('נמצאו {n} משימות.', { n: n }), tr('סמנו מה להוסיף. עוד לא נשמר.')]);
   }
 
   function addedText(tasks) {
     var missing = tasks.filter(function (t) { return !t.estHours; }).length;
-    return (tasks.length === 1 ? 'נוספה משימה אחת.' : 'נוספו ' + tasks.length + ' משימות.') +
-      (missing === 1 ? ' למשימה אחת חסר משך, והיא תיכנס לתוכנית רק אחרי שיתווסף בעריכה.' :
-        missing ? ' ל-' + missing + ' משימות חסר משך, והן ייכנסו לתוכנית רק אחרי שיתווסף בעריכה.' : '');
+    return root.Studeniqu.i18n.join([tasks.length === 1 ? tr('נוספה משימה אחת.') : tr('נוספו {n} משימות.', { n: tasks.length }),
+      missing === 1 ? tr('למשימה אחת חסר משך, והיא תיכנס לתוכנית רק אחרי שיתווסף בעריכה.') :
+        missing ? tr('ל-{n} משימות חסר משך, והן ייכנסו לתוכנית רק אחרי שיתווסף בעריכה.', { n: missing }) : '']);
   }
 
   root.Studeniqu.syllabus = {

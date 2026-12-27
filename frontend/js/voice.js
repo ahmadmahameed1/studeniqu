@@ -1,9 +1,11 @@
-/* STUDENIQU voice input: Hebrew speech -> text for the existing plan chat.
+/* STUDENIQU voice input: speech in the app's language -> text for the existing plan chat.
    Uses the browser's Web Speech API (Chrome and Edge). No DOM access here: app.js owns the UI.
    The recognized text is never applied directly. app.js shows it to the student, who sends it
    to the chat, and the plan is saved only after "אישור ושמירה". */
 (function (root) {
   'use strict';
+
+  function tr(key, values) { return root.Studeniqu.i18n.t(key, values); }
 
   // Number words a recognizer may write instead of digits (feminine and masculine forms).
   var NUMBERS = {
@@ -35,21 +37,35 @@
     t = t.replace(/(\d+(?:\.\d+)?) וחצי (שעות|שעה)/g, function (m, n) { return (Number(n) + 0.5) + ' שעות'; });
     // A lone "שעה" after add/max means one hour: "תוסיף שעה ביום ראשון".
     t = t.replace(new RegExp('(הוסף|תוסיף|להוסיף|מקסימום|עד|לכל היותר) שעה' + E, 'g'), '$1 1 שעות');
-    return t;
+    return otherSpeech(t);
   }
 
-  var ERRORS = {
-    'not-allowed': 'הגישה למיקרופון נחסמה. אפשרו מיקרופון לאתר (בסמל המנעול שליד הכתובת) ונסו שוב.',
-    'service-not-allowed': 'הדפדפן לא מאפשר זיהוי דיבור באתר הזה. נסו ב-Chrome או ב-Edge.',
-    'audio-capture': 'לא נמצא מיקרופון. בדקו שהוא מחובר ונסו שוב.',
-    'no-speech': 'לא שמעתי דיבור. לחצו על המיקרופון ודברו מיד.',
-    'network': 'זיהוי הדיבור צריך חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',
-    'language-not-supported': 'הדפדפן לא תומך בזיהוי דיבור בעברית. נסו ב-Chrome או ב-Edge.',
-    'aborted': ''
-  };
+  /* The same for English and Arabic: "add two hours" -> "add 2 hours", "ساعتين" -> "2 ساعات". */
+  var NUMBERS_EN = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  var NUMBERS_AR = { 'ثلاث': 3, 'اربع': 4, 'أربع': 4, 'خمس': 5, 'ست': 6, 'سبع': 7, 'ثماني': 8, 'ثمان': 8, 'تسع': 9, 'عشر': 10 };
+  function otherSpeech(t) {
+    t = t.replace(/\bhalf an hour\b/gi, '0.5 hours').replace(/\ban hour and a half\b/gi, '1.5 hours');
+    t = t.replace(/\b(an?|one|two|three|four|five|six|seven|eight|nine|ten)( and a half)? hours?\b/gi, function (m, word, half) {
+      return (NUMBERS_EN[word.toLowerCase()] + (half ? 0.5 : 0)) + ' hours';
+    });
+    t = t.replace(/(^|\s)ساعة ونصف(?=\s|$)/g, '$11.5 ساعات').replace(/(^|\s)نصف ساعة(?=\s|$)/g, '$10.5 ساعات');
+    t = t.replace(/(^|\s)ساعت(?:ين|ان)( ونصف)?(?=\s|$)/g, function (m, pre, half) { return pre + (half ? 2.5 : 2) + ' ساعات'; });
+    return t.replace(/(^|\s)(ثلاث|اربع|أربع|خمس|ست|سبع|ثماني|ثمان|تسع|عشر)ة? ساعات(?=\s|$)/g, function (m, pre, word) {
+      return pre + NUMBERS_AR[word] + ' ساعات';
+    });
+  }
 
   function errorMessage(code) {
-    return Object.prototype.hasOwnProperty.call(ERRORS, code) ? ERRORS[code] : 'זיהוי הדיבור נכשל. נסו שוב או הקלידו את הבקשה.';
+    var errors = {
+    'not-allowed': tr('הגישה למיקרופון נחסמה. אפשרו מיקרופון לאתר (בסמל המנעול שליד הכתובת) ונסו שוב.'),
+    'service-not-allowed': tr('הדפדפן לא מאפשר זיהוי דיבור באתר הזה. נסו ב-Chrome או ב-Edge.'),
+    'audio-capture': tr('לא נמצא מיקרופון. בדקו שהוא מחובר ונסו שוב.'),
+    'no-speech': tr('לא שמעתי דיבור. לחצו על המיקרופון ודברו מיד.'),
+    'network': tr('זיהוי הדיבור צריך חיבור לאינטרנט. בדקו את החיבור ונסו שוב.'),
+    'language-not-supported': tr('הדפדפן לא תומך בזיהוי דיבור בשפה הזאת. נסו ב-Chrome או ב-Edge.'),
+    'aborted': ''
+    };
+    return Object.prototype.hasOwnProperty.call(errors, code) ? errors[code] : tr('זיהוי הדיבור נכשל. נסו שוב או הקלידו את הבקשה.');
   }
 
   function recognitionClass(win) {
@@ -73,7 +89,7 @@
     function start() {
       if (active) return;
       rec = new Rec();
-      rec.lang = 'he-IL';
+      rec.lang = root.Studeniqu.i18n.speech();
       rec.interimResults = true;
       rec.continuous = false;
       rec.maxAlternatives = 1;

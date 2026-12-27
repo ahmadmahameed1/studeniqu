@@ -2,8 +2,8 @@
 // The model only suggests; the student changes and approves the suggestion in the app, and nothing is saved here.
 import Anthropic from '@anthropic-ai/sdk';
 import { Hono } from 'hono';
-import { createGateway, DATE_RE, DEFAULT_MODEL, limit } from './ai-plan.ts';
-import type { Limits, TakeRequest } from './ai-plan.ts';
+import { createGateway, DATE_RE, DEFAULT_MODEL, LANGUAGE, limit, readLang } from './ai-plan.ts';
+import type { Lang, Limits, TakeRequest } from './ai-plan.ts';
 
 const TOOL = 'suggest_task';
 const MAX_STEPS = 8;
@@ -11,16 +11,22 @@ const MAX_SUBTASKS_SENT = 50;
 const MAX_OUTPUT_TOKENS = 3000; // includes the model's thinking
 const TIMEOUT_MS = 20_000;
 
-export type TaskRequest = { today: string; title: string; course: string; due: string; estHours: number | null; subtasks: string[] };
+export type TaskRequest = { today: string; title: string; course: string; due: string; estHours: number | null; subtasks: string[]; lang?: Lang };
 export type TaskReply = { estHours: number | null; subtasks: string[]; reason: string };
 
-const SYSTEM = `You help a university or college student plan one task. Always answer by calling ${TOOL} once.
+const STEP_STYLE: Record<Lang, string> = {
+  he: 'starting with a verbal noun in Hebrew, such as "קריאת", "כתיבת" or "פתרון"',
+  en: 'starting with an English verb, such as "Read", "Write" or "Solve"',
+  ar: 'starting with a verbal noun in Arabic, such as "قراءة", "كتابة" or "حل"',
+};
+
+const systemFor = (lang: Lang) => `You help a university or college student plan one task. Always answer by calling ${TOOL} once.
 
 - estimated_hours: a realistic total of study or work hours for one student, in steps of half an hour. Include reading, doing and checking. Typical ranges: a weekly exercise 2-6, a quiz 3-8, a chapter to read 1-3, a lab report 3-6, a final exam 15-40, a seminar paper 25-60. If the title is too vague to judge (for example "task" or "to do"), use null.
-- steps: 3 to ${MAX_STEPS} concrete steps in the order of work, each one short (up to 8 words) and starting with a verbal noun in Hebrew, such as "קריאת", "כתיבת" or "פתרון". For a small task of up to 2 hours, use an empty list. Don't repeat steps the student already has; add only what is missing. If the title is too vague, use an empty list.
-- reason: one short Hebrew sentence saying what the estimate is based on. Say what you assumed. Address the student in a gender-neutral way.
+- steps: 3 to ${MAX_STEPS} concrete steps in the order of work, each one short (up to 8 words) and ${STEP_STYLE[lang]}. For a small task of up to 2 hours, use an empty list. Don't repeat steps the student already has; add only what is missing. If the title is too vague, use an empty list.
+- reason: one short sentence saying what the estimate is based on. Say what you assumed. Address the student in a gender-neutral way.
 
-Write in plain Hebrew, and never mix Hebrew and Latin letters inside one word.
+Write the steps and the reason in plain ${LANGUAGE[lang]}, even if the title is in another language, and never mix two alphabets inside one word.
 
 You know only what is written here. Don't invent page counts, topics, grading or requirements of the course. The due date does not change how much work the task is.
 
@@ -65,12 +71,12 @@ export function createSuggestTask(env: Record<string, string | undefined>): Sugg
   if (!client) return null;
   const model = env.AI_MODEL || DEFAULT_MODEL;
   return async (req) => {
-    const { today, ...task } = req;
+    const { today, lang = 'he', ...task } = req;
     const message = await client.messages.create({
       model,
       max_tokens: MAX_OUTPUT_TOKENS,
       output_config: { effort: 'low' },
-      system: SYSTEM,
+      system: systemFor(lang),
       tools: [SUGGEST_TOOL],
       tool_choice: { type: 'auto', disable_parallel_tool_use: true },
       messages: [{ role: 'user', content: `Today is ${today}. The task:\n${JSON.stringify(task)}` }],
@@ -97,6 +103,7 @@ export function createTaskRoutes({ suggest, take }: { suggest: SuggestTask | nul
     if (!title || typeof b.today !== 'string' || !DATE_RE.test(b.today)) return c.json({ error: 'title and today are required.' }, 400);
     const req: TaskRequest = {
       today: b.today,
+      lang: readLang(b.lang),
       title,
       course: str(b.course, 120),
       due: typeof b.due === 'string' && DATE_RE.test(b.due) ? b.due : '',

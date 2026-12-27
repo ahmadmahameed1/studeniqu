@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>STUDENIQU</title>
+  <meta name="studeniqu-app" content="1">
+  <script src="js/i18n.js"></script>
   <meta name="theme-color" content="#FF8A4C">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&family=Cairo:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,6 +17,13 @@
   <header class="topbar">
     <h1 class="brand"><span class="brand-text">STUDENIQU</span></h1>
     <p class="tagline">ניהול משימות ותכנון למידה</p>
+    <!-- Each language is written in its own script, and the order stays the same in every language. -->
+    <div id="lang-switch" class="lang-switch" role="group" aria-label="עברית, English, العربية" dir="rtl" data-lang="he" data-own-language>
+      <button type="button" value="he" lang="he" aria-pressed="true"><span class="lang-sign" aria-hidden="true">א</span>עברית</button>
+      <button type="button" value="en" lang="en" aria-pressed="false"><span class="lang-sign" aria-hidden="true">A</span>English</button>
+      <button type="button" value="ar" lang="ar" aria-pressed="false"><span class="lang-sign" aria-hidden="true">ع</span>العربية</button>
+    </div>
+    <span id="lang-status" class="visually-hidden" role="status"></span>
     <div id="user-bar" class="user-bar" hidden>
       <span>מחובר/ת: <strong id="user-name"></strong></span>
       <span id="sync-status" class="muted" role="status"></span>
@@ -99,7 +108,7 @@
         <div class="ring" id="motivation-ring" role="img" aria-labelledby="motivation-count">
           <span class="ring-num" id="motivation-percent">0%</span>
         </div>
-        <span class="ring-label" id="motivation-count">0 מתוך 0 משימות הושלמו</span>
+        <span class="ring-label" id="motivation-count"></span>
       </div>
     </section>
 
@@ -310,6 +319,8 @@
   <script src="js/vendor/neon-auth.js"></script>
   <script src="js/vendor/neon-realtime.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/i18n/en.js"></script>
+  <script src="js/i18n/ar.js"></script>
   <script src="js/planner.js"></script>
   <script src="js/chat.js"></script>
   <script src="js/voice.js"></script>

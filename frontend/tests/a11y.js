@@ -50,8 +50,9 @@
   function audit(doc) {
     var problems = [];
     var html = doc.documentElement;
-    if (html.getAttribute('lang') !== 'he') problems.push('html lang is not "he"');
-    if (html.getAttribute('dir') !== 'rtl') problems.push('html dir is not "rtl"');
+    var dir = { he: 'rtl', en: 'ltr', ar: 'rtl' }[doc.documentElement.lang];
+    if (!dir) problems.push('html lang is not he, en or ar');
+    if (doc.documentElement.dir !== dir) problems.push('html dir does not fit the language');
     if (doc.querySelectorAll('main').length !== 1) problems.push('page needs exactly one <main>');
     if (!doc.querySelector('h1')) problems.push('page has no <h1>');
 

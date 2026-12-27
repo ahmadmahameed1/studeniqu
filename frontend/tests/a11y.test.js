@@ -99,7 +99,7 @@
 
   /* ---------- tests on the real app (iframe) ---------- */
 
-  var KEYS = ['studeniqu.v1', 'studeniqu.chartsPrefs'];
+  var KEYS = ['studeniqu.lang', 'studeniqu.v1', 'studeniqu.chartsPrefs'];
   var saved = {};
   function backup() { KEYS.forEach(function (k) { saved[k] = localStorage.getItem(k); localStorage.removeItem(k); }); }
   function restore() { KEYS.forEach(function (k) { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); }); }

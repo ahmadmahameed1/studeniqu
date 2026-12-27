@@ -5,6 +5,7 @@
 (function (root) {
   'use strict';
   var S = root.Studeniqu = root.Studeniqu || {};
+  function tr(key, values) { return S.i18n.t(key, values); }
 
   function dayNum(iso) { return Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000; }
   function isoOf(n) { return new Date(n * 86400000).toISOString().slice(0, 10); }
@@ -65,11 +66,11 @@
     }).length;
     var percent = due.length ? Math.round(done / due.length * 100) : 0;
     var line;
-    if (!due.length) line = completed ? 'אין השבוע מועדים פתוחים, והשלמת כבר ' + completed + ' משימות. יפה!' :
-      'אין משימות שמועדן השבוע. זמן טוב להתקדם במשהו שמחכה.';
-    else if (done === due.length) line = 'השלמת את כל המשימות של השבוע. כל הכבוד!';
-    else if (done === 0) line = 'השבוע עוד לפניך. כל משימה שמסתיימת נחשבת.';
-    else line = 'כבר ' + done + ' מתוך ' + due.length + '. כל צעד מקרב אותך.';
+    if (!due.length) line = completed ? tr('אין השבוע מועדים פתוחים, והשלמת כבר {n} משימות. יפה!', { n: completed }) :
+      tr('אין משימות שמועדן השבוע. זמן טוב להתקדם במשהו שמחכה.');
+    else if (done === due.length) line = tr('השלמת את כל המשימות של השבוע. כל הכבוד!');
+    else if (done === 0) line = tr('השבוע עוד לפניך. כל משימה שמסתיימת נחשבת.');
+    else line = tr('כבר {done} מתוך {n}. כל צעד מקרב אותך.', { done: done, n: due.length });
     return { start: w.start, end: w.end, due: due.length, done: done, completed: completed, percent: percent, line: line };
   }
 
@@ -86,7 +87,7 @@
     };
     return BADGES.map(function (b) {
       var earned = !!(kept && kept[b.id]) || b.test(d);
-      return { id: b.id, icon: b.icon, name: b.name, hint: b.hint, earned: earned };
+      return { id: b.id, icon: b.icon, name: tr(b.name), hint: tr(b.hint), earned: earned };
     });
   }
 
@@ -112,8 +113,8 @@
   }
   function celebrateText(fresh) {
     if (!fresh.length) return '';
-    if (fresh.length === 1) return 'הישג חדש: ' + fresh[0].icon + ' ' + fresh[0].name + '! כל הכבוד!';
-    return 'פתחת ' + fresh.length + ' הישגים חדשים: ' + fresh.map(function (b) { return b.name; }).join(', ') + '. כל הכבוד!';
+    if (fresh.length === 1) return tr('הישג חדש: {name}! כל הכבוד!', { name: fresh[0].icon + ' ' + fresh[0].name });
+    return tr('פתחת {n} הישגים חדשים: {list}. כל הכבוד!', { n: fresh.length, list: fresh.map(function (b) { return b.name; }).join(', ') });
   }
 
   S.achievements = {

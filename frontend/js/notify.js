@@ -6,17 +6,19 @@
 (function (root) {
   'use strict';
   var S = root.Studeniqu = root.Studeniqu || {};
+  function tr(key, values) { return S.i18n.t(key, values); }
 
   var DAY_CHOICES = [1, 2, 3, 7, 14];
   var DEFAULTS = { exams: true, examDays: [1, 3, 7], deadlines: true, deadlineDays: [1, 3], dueToday: true, overdue: true };
   /* Whole words only, so "מועד אחרון" is not "מועד א". Preparing for an exam ("תרגיל הכנה למבחן") and a "final project" are not exams. */
   var EXAM_RE = /(^|[^א-ת])[הב]?(מבחן|מבחנים|מבחני|בוחן|בחינה|בחינת|בחינות|מועד [אבג])(?![א-ת])/;
   var EXAM_EN_RE = /\b(exams?|quiz|midterms?|finals?(?!\s+(project|paper|report|assignment|essay|presentation|submission)))\b/i;
-  var PREP_RE = /הכנה|הכנות|להתכונן|לקראת|חזרה|ללמוד|\b(prep\w*|study|practice|review)\b/i;
+  var EXAM_AR_RE = /(^|[^\u0621-\u064A])(ال)?(امتحان|امتحانات|اختبار|اختبارات|كويز|بجروت)(?![\u0621-\u064A])/;
+  var PREP_RE = /הכנה|הכנות|להתכונן|לקראת|חזרה|ללמוד|\b(prep\w*|study|practice|review)\b|تحضير|استعداد|مراجعة|دراسة/i;
 
   function isExam(task) {
     var title = task.title || '';
-    return !PREP_RE.test(title) && (EXAM_RE.test(title) || EXAM_EN_RE.test(title));
+    return !PREP_RE.test(title) && (EXAM_RE.test(title) || EXAM_EN_RE.test(title) || EXAM_AR_RE.test(title));
   }
 
   /* Fills in missing or invalid preferences with the defaults. */
@@ -46,14 +48,14 @@
   }
 
   function inDays(d) {
-    if (d === 1) return 'מחר';
-    if (d === 2) return 'בעוד יומיים';
-    return 'בעוד ' + d + ' ימים';
+    if (d === 1) return tr('מחר');
+    if (d === 2) return tr('בעוד יומיים');
+    return tr('בעוד {n} ימים', { n: d });
   }
 
-  function ago(d) { return d === 1 ? 'אתמול' : d === 2 ? 'שלשום' : 'לפני ' + d + ' ימים'; }
+  function ago(d) { return d === 1 ? tr('אתמול') : d === 2 ? tr('שלשום') : tr('לפני {n} ימים', { n: d }); }
 
-  function label(task) { return '"' + task.title + '"' + (task.course ? ' (' + task.course + ')' : ''); }
+  function label(task) { return S.i18n.iso('"' + task.title + '"' + (task.course ? ' (' + task.course + ')' : '')); }
 
   /* The notifications for today, most urgent first. Each id includes the task, its due date and the reminder step,
      so a reminder that was read does not come back, but the next step (e.g. "מחר" after "בעוד 3 ימים") does. */
@@ -68,13 +70,12 @@
       if (d < 0) {
         if (!prefs.overdue) return;
         out.push({ id: base + 'overdue', taskId: t.id, kind: 'overdue', days: d, due: t.due,
-          text: exam ? 'המבחן ' + label(t) + ' היה ' + ago(-d) + '. אפשר לסמן את המשימה כ"הושלם".' :
-            'המועד של ' + label(t) + ' עבר ' + ago(-d) +
-            '. עוד אפשר להשלים, ו"תכנון מחדש מהיום" ימצא לזה זמן.' });
+          text: exam ? tr('המבחן {task} היה {when}. אפשר לסמן את המשימה כ"הושלם".', { task: label(t), when: ago(-d) }) :
+            tr('המועד של {task} עבר {when}. עוד אפשר להשלים, ו"תכנון מחדש מהיום" ימצא לזה זמן.', { task: label(t), when: ago(-d) }) });
       } else if (d === 0) {
         if (!prefs.dueToday) return;
         out.push({ id: base + 'today', taskId: t.id, kind: 'today', days: 0, due: t.due,
-          text: exam ? 'המבחן ' + label(t) + ' היום. בהצלחה!' : 'ההגשה של ' + label(t) + ' היום. כמעט שם!' });
+          text: exam ? tr('המבחן {task} היום. בהצלחה!', { task: label(t) }) : tr('ההגשה של {task} היום. כמעט שם!', { task: label(t) }) });
       } else {
         var on = exam ? prefs.exams : prefs.deadlines;
         var steps = exam ? prefs.examDays : prefs.deadlineDays;
@@ -82,7 +83,7 @@
         if (!on || step === undefined) return;
         out.push({ id: base + (exam ? 'exam' : 'deadline') + ':' + step, taskId: t.id, kind: exam ? 'exam' : 'deadline',
           days: d, due: t.due,
-          text: (exam ? 'מבחן ' : 'הגשה ') + inDays(d) + ': ' + label(t) + '.' });
+          text: tr(exam ? 'מבחן {when}: {task}.' : 'הגשה {when}: {task}.', { when: inDays(d), task: label(t) }) });
       }
     });
     out.sort(function (a, b) { return a.days - b.days || (a.id < b.id ? -1 : 1); });
@@ -105,8 +106,8 @@
 
   /* Text for the bell button, read by screen readers. */
   function bellLabel(count) {
-    if (!count) return 'התראות, אין התראות חדשות';
-    return 'התראות, ' + (count === 1 ? 'התראה אחת שלא נקראה' : count + ' התראות שלא נקראו');
+    if (!count) return tr('התראות, אין התראות חדשות');
+    return count === 1 ? tr('התראות, התראה אחת שלא נקראה') : tr('התראות, {n} התראות שלא נקראו', { n: count });
   }
 
   S.notify = {
