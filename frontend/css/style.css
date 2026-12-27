@@ -58,7 +58,7 @@
 
   --font-display: "Rubik", "Segoe UI", Arial, sans-serif;
   --font-title: "Fredoka", "Rubik", "Segoe UI", Arial, sans-serif;
-  --font-body: "Assistant", "Segoe UI", Arial, sans-serif;
+  --font-body: "Assistant", "Cairo", "Segoe UI", Arial, sans-serif;
   --radius: 18px;
   --radius-sm: 12px;
 }
@@ -134,6 +134,55 @@ body::before {
 
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 
+/* ---------- language switch ---------- */
+
+/* One pill with a highlight that slides to the chosen language. The order is fixed (dir="rtl" on the element),
+   so the buttons don't move under the pointer when the page changes direction. */
+.corner { position: absolute; top: 20px; left: 16px; z-index: 2; display: flex; align-items: center; gap: 10px; }
+.btn.signout { min-height: 44px; padding: 8px 20px; font-size: 1.05rem; box-shadow: var(--shadow); white-space: nowrap; }
+.lang-switch {
+  position: relative; display: grid; grid-template-columns: repeat(3, 42px); isolation: isolate; padding: 4px;
+  background: var(--card); border: 1px solid var(--control-border); border-radius: 999px; box-shadow: var(--shadow);
+}
+.lang-switch::before {
+  content: ""; position: absolute; z-index: -1; inset-block: 4px; inset-inline-start: 4px; width: 42px;
+  background: var(--grad-warm); border-radius: 50%; box-shadow: 0 3px 10px rgba(255, 107, 107, .4);
+}
+.lang-switch[data-lang="en"]::before { inset-inline-start: 46px; }
+.lang-switch[data-lang="ar"]::before { inset-inline-start: 88px; }
+.lang-switch button {
+  position: relative; display: grid; place-items: center; width: 42px; height: 42px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer;
+}
+.lang-sign {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--peach-soft); color: var(--orange-ink); font: 700 1.15rem/1 "Rubik", "Cairo", Arial, sans-serif;
+}
+.lang-switch button[lang="en"] .lang-sign { background: var(--teal-soft); color: var(--teal-ink); }
+.lang-switch button[lang="ar"] .lang-sign { background: var(--lilac-soft); color: var(--lilac-ink); }
+.lang-switch button[lang][aria-pressed="true"] .lang-sign { background: none; color: var(--primary-text); font-size: 1.3rem; }
+.lang-name {
+  position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 3px 10px;
+  background: var(--text); color: var(--card); border-radius: 999px; font: 600 .82rem/1.5 var(--font-body);
+  white-space: nowrap; opacity: 0; pointer-events: none;
+}
+.lang-switch button:focus-visible .lang-name { opacity: 1; }
+@media (hover: hover) {
+  .lang-switch button:hover .lang-name { opacity: 1; }
+  .lang-switch button:not([aria-pressed="true"]):hover .lang-sign { box-shadow: 0 0 0 2px currentColor; }
+}
+@media (max-width: 1000px) { .corner { top: 14px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lang-switch::before { transition: inset-inline-start .35s cubic-bezier(.3, 1.2, .5, 1); }
+  .lang-name { transition: opacity .15s; }
+  .lang-changed .tagline, .lang-changed main, .lang-changed .auth, .lang-changed .toolbar { animation: lang-in .4s ease-out; }
+  @keyframes lang-in { from { opacity: 0; transform: translateY(6px); } }
+}
+@media (forced-colors: active) { .lang-switch button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
+
+/* Arabic letters are taller than Hebrew ones. */
+:lang(ar) body { line-height: 1.7; }
+
 /* ---------- accessibility ---------- */
 
 /* Visible keyboard focus on every control (WCAG 2.4.7). */
@@ -159,7 +208,8 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 .req { color: var(--warn); font-weight: 400; }
 
 /* ---------- header ---------- */
-.topbar { padding: 22px 16px 8px; max-width: 1200px; margin: 0 auto; }
+.topbar { position: relative; padding: 22px 16px 8px; max-width: 1200px; margin: 0 auto; }
+@media (max-width: 1000px) { .topbar { padding-top: 78px; } } /* no room beside the title: the corner gets its own row */
 
 /* Main title, centered: bold Fredoka (rounded; Latin and Hebrew) with a gradient in the deep "-ink" tones
    (each stop keeps >= 4.5:1 on --bg, see --title-* and PALETTE in tests/a11y.test.js), a soft glow,
@@ -195,6 +245,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 .brand:hover::before { transform: rotate(-12deg) scale(1.08); box-shadow: 0 6px 20px rgba(255, 107, 107, .5), inset 0 1px 0 rgba(255, 255, 255, .45); }
 
 .tagline {
+  line-height: 1.6;
   margin: 6px 0 0; color: var(--muted); font-weight: 600; font-size: clamp(.95rem, .9rem + .3vw, 1.08rem);
   display: flex; justify-content: center; align-items: center; gap: 10px; text-align: center;
 }
@@ -524,6 +575,9 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 /* Sign in / sign up and the signed-in user bar */
 .loading { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
 .user-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: .92rem; }
+/* The bell is on the left in every language, under the sign-out button. */
+.user-bar .bell { margin-inline-start: auto; margin-inline-end: 14px; }
+[dir="ltr"] .user-bar .bell { order: -1; margin-inline: 14px 4px; }
 .auth { max-width: 440px; margin: 24px auto; background-image: linear-gradient(var(--card), var(--card)), var(--grad-warm); background-origin: border-box; background-clip: padding-box, border-box; border: 2px solid transparent; }
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .auth-form { display: flex; flex-direction: column; gap: 10px; }

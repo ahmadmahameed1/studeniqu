@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
 
+  function tr(key, values) { return root.Studeniqu.i18n.t(key, values); }
+
   function normalize(text) {
     return String(text || '').trim().toLowerCase();
   }
@@ -52,11 +54,11 @@
     return counts;
   }
 
-  /* Hebrew line for screen readers and the list header, e.g. "מוצגות 2 מתוך 5 משימות". */
+  /* Line for screen readers and the list header, e.g. "מוצגות 2 מתוך 5 משימות". */
   function resultText(shown, total) {
     if (total === 0) return '';
-    if (shown === total) return total === 1 ? 'מוצגת משימה אחת' : 'מוצגות כל ' + total + ' המשימות';
-    return 'מוצגות ' + shown + ' מתוך ' + total + ' משימות';
+    if (shown === total) return total === 1 ? tr('מוצגת משימה אחת') : tr('מוצגות כל {n} המשימות', { n: total });
+    return tr('מוצגות {shown} מתוך {n} משימות', { shown: shown, n: total });
   }
 
   /* Sort orders for the task list, in the order they are shown. "smart" is the original order. */
@@ -69,7 +71,7 @@
   ];
 
   function compareText(a, b) {
-    return String(a || '').localeCompare(String(b || ''), 'he');
+    return String(a || '').localeCompare(String(b || ''), root.Studeniqu.i18n.lang());
   }
 
   /* Due dates are ISO strings; a task without a due date goes after the dated ones. */

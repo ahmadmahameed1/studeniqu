@@ -5,6 +5,11 @@
   var DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
   var MAX_SESSION_HOURS = 2;
 
+  function tr(key, values) { return root.Studeniqu.i18n.t(key, values); }
+
+  /* The weekday (0 = Sunday) in the current language. */
+  function dayName(wd) { return tr(DAY_NAMES[wd]); }
+
   function pad(n) { return n < 10 ? '0' + n : String(n); }
 
   function toISO(date) {
@@ -63,12 +68,11 @@
     return round(sum);
   }
 
-  /* Hebrew line comparing the week's work with the free hours. Empty when there is no work. */
+  /* Line comparing the week's work with the free hours. Empty when there is no work. */
   function loadText(freeHours, loadHours) {
     if (!(loadHours > 0)) return '';
-    var line = 'עבודה שנותרה למשימות של 7 הימים הקרובים: ' + loadHours + ' שעות. ';
-    if (loadHours <= freeHours) return line + 'יש מספיק שעות פנויות.';
-    return line + 'חסרות ' + round(loadHours - freeHours) + ' שעות פנויות.';
+    return tr('עבודה שנותרה למשימות של 7 הימים הקרובים: {n} שעות.', { n: loadHours }) + ' ' + (loadHours <= freeHours ?
+      tr('יש מספיק שעות פנויות.') : tr('חסרות {n} שעות פנויות.', { n: round(loadHours - freeHours) }));
   }
 
   /* Whole days from todayISO to iso (negative when iso is in the past). */
@@ -76,14 +80,14 @@
     return Math.round((parseISO(iso) - parseISO(todayISO)) / 86400000);
   }
 
-  /* Short Hebrew countdown to a task's due date, or '' when not relevant. */
+  /* Short countdown to a task's due date, or '' when not relevant. */
   function dueLabel(task, todayISO) {
     if (task.status === 'done' || !task.due) return '';
     var n = daysUntil(task.due, todayISO);
-    if (n === 0) return 'היום';
-    if (n === 1) return 'מחר';
-    if (n > 1) return 'בעוד ' + n + ' ימים';
-    return n === -1 ? 'באיחור של יום' : 'באיחור של ' + (-n) + ' ימים';
+    if (n === 0) return tr('היום');
+    if (n === 1) return tr('מחר');
+    if (n > 1) return tr('בעוד {n} ימים', { n: n });
+    return n === -1 ? tr('באיחור של יום') : tr('באיחור של {n} ימים', { n: -n });
   }
 
   function defaultOptions() {
@@ -206,20 +210,23 @@
     return list;
   }
 
-  /* Hebrew line for the "today" card. */
+  /* Line for the "today" card. */
   function todayText(hasPlan, list) {
-    if (!hasPlan) return 'עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.';
-    if (!list.length) return 'אין להיום מקטעי למידה בתוכנית המאושרת.';
+    if (!hasPlan) return tr('עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.');
+    if (!list.length) return tr('אין להיום מקטעי למידה בתוכנית המאושרת.');
     var hours = round(list.reduce(function (s, x) { return s + x.hours; }, 0));
     var done = list.filter(function (x) { return x.done; }).length;
-    var line = 'היום ' + (hours === 1 ? 'מתוכננת שעה אחת' : 'מתוכננות ' + hours + ' שעות') +
-      (list.length === 1 ? ' למשימה אחת.' : ' ל-' + list.length + ' משימות.');
-    if (done === list.length) return line + ' כל המשימות של היום הושלמו!';
-    return done ? line + ' הושלמו ' + done + ' מתוך ' + list.length + '.' : line;
+    var v = { hours: hours, n: list.length };
+    var line = hours === 1 ?
+      (v.n === 1 ? tr('היום מתוכננת שעה אחת למשימה אחת.') : tr('היום מתוכננת שעה אחת ל-{n} משימות.', v)) :
+      (v.n === 1 ? tr('היום מתוכננות {hours} שעות למשימה אחת.', v) : tr('היום מתוכננות {hours} שעות ל-{n} משימות.', v));
+    if (done === list.length) return line + ' ' + tr('כל המשימות של היום הושלמו!');
+    return done ? line + ' ' + tr('הושלמו {done} מתוך {n}.', { done: done, n: v.n }) : line;
   }
 
   var api = {
     DAY_NAMES: DAY_NAMES,
+    dayName: dayName,
     toISO: toISO,
     addDays: addDays,
     weekday: weekday,

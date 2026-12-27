@@ -6,6 +6,8 @@
 (function (root) {
   'use strict';
 
+  function tr(key, values) { return root.Studeniqu.i18n.t(key, values); }
+
   /* Whole seconds between two timestamps in milliseconds (never negative). */
   function durationSeconds(startMs, endMs) {
     var s = Math.round((Number(endMs) - Number(startMs)) / 1000);
@@ -15,10 +17,10 @@
   /* 85 -> "1 דק׳ 25 שנ׳", 40 -> "40 שנ׳", 3720 -> "1 שע׳ 2 דק׳". */
   function formatDuration(seconds) {
     var s = Math.max(0, Math.round(Number(seconds) || 0));
-    if (s < 60) return s + ' שנ׳';
+    if (s < 60) return tr('{n} שנ׳', { n: s });
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    if (h) return h + ' שע׳' + (m ? ' ' + m + ' דק׳' : '');
-    return m + ' דק׳' + (sec ? ' ' + sec + ' שנ׳' : '');
+    if (h) return tr('{n} שע׳', { n: h }) + (m ? ' ' + tr('{n} דק׳', { n: m }) : '');
+    return tr('{n} דק׳', { n: m }) + (sec ? ' ' + tr('{n} שנ׳', { n: sec }) : '');
   }
 
   /* {count, last, average} for a list of {seconds, ...}, or null when there are none. */
@@ -30,16 +32,16 @@
   }
 
   function changesLabel(n) {
-    if (!n) return 'בלי שינויים בצ׳אט';
-    return n === 1 ? 'שינוי אחד בצ׳אט' : n + ' שינויים בצ׳אט';
+    if (!n) return tr('בלי שינויים בצ׳אט');
+    return n === 1 ? tr('שינוי אחד בצ׳אט') : tr('{n} שינויים בצ׳אט', { n: n });
   }
 
   /* One summary line for the approved plan, or '' when nothing was measured. */
   function summaryText(sessions) {
     var st = planningStats(sessions);
     if (!st) return '';
-    var text = 'זמן התכנון: ' + formatDuration(st.last.seconds) + ' (' + changesLabel(st.last.changes) + ')';
-    if (st.count > 1) text += ' · ממוצע: ' + formatDuration(st.average) + ' ב-' + st.count + ' תוכניות';
+    var text = tr('זמן התכנון: {time} ({changes})', { time: formatDuration(st.last.seconds), changes: changesLabel(st.last.changes) });
+    if (st.count > 1) text += ' · ' + tr('ממוצע: {time} ב-{n} תוכניות', { time: formatDuration(st.average), n: st.count });
     return text;
   }
 

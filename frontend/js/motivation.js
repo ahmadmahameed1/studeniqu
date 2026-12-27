@@ -15,6 +15,8 @@
     'ההצלחה בנויה מהרגלים קטנים שחוזרים כל יום.'
   ];
 
+  function tr(key, values) { return root.Studeniqu.i18n.t(key, values); }
+
   /* Whole days since 1970-01-01 for a YYYY-MM-DD date (calendar days, no time zone drift). */
   function dayNumber(iso) {
     var p = String(iso).split('-');
@@ -35,11 +37,11 @@
     var done = (tasks || []).filter(function (t) { return t.status === 'done'; }).length;
     var pct = all ? Math.round((done / all) * 100) : 0;
     var line;
-    if (!all) line = 'הוסיפו משימה ראשונה, ונתחיל לבנות את התוכנית.';
-    else if (done === all) line = 'סגרת את כל המשימות. כל הכבוד!';
-    else if (pct >= 50) line = 'עברת את חצי הדרך. ממשיכים!';
-    else if (done > 0) line = 'יש התחלה טובה. עוד משימה אחת בכל פעם.';
-    else line = 'בוחרים משימה אחת ומתחילים ממנה.';
+    if (!all) line = tr('הוסיפו משימה ראשונה, ונתחיל לבנות את התוכנית.');
+    else if (done === all) line = tr('סגרת את כל המשימות. כל הכבוד!');
+    else if (pct >= 50) line = tr('עברת את חצי הדרך. ממשיכים!');
+    else if (done > 0) line = tr('יש התחלה טובה. עוד משימה אחת בכל פעם.');
+    else line = tr('בוחרים משימה אחת ומתחילים ממנה.');
     return { done: done, total: all, percent: pct, line: line };
   }
 

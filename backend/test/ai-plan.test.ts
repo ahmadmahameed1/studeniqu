@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Hono } from 'hono';
-import { buildPrompt, cleanOptions, createAskModel, createPlanRoutes, createTake, limitsFrom, readAnswer } from '../src/ai-plan.ts';
+import { buildPrompt, cleanOptions, createAskModel, createPlanRoutes, createTake, limitsFrom, readAnswer, readLang } from '../src/ai-plan.ts';
 import type { PlanRequest } from '../src/ai-plan.ts';
 
 const task = (id: string, due: string, status = 'todo') => ({ id, title: 'עבודה', course: '', due, estHours: 4, status, subtasks: [] });
@@ -101,6 +101,16 @@ test('model call: goes to the gateway with the token and reads the tool call', (
     assert.equal(seen[0].headers.authorization, 'Bearer test-token');
     assert.equal(seen[0].headers['x-api-key'], undefined);
     assert.equal(seen[0].body.model, 'claude-haiku-5-5');
+  }));
+
+test('model call: the reply language follows the app, and Hebrew is the default', () =>
+  withGateway({ body: message({}) }, async (ask, seen) => {
+    await ask(req);
+    await ask({ ...req, lang: 'en' });
+    await ask({ ...req, lang: 'ar' });
+    assert.deepEqual(seen.map((s) => /write the reply in (\w+)/.exec(s.body.system)?.[1]), ['Hebrew', 'English', 'Arabic']);
+    assert.match(JSON.stringify(seen[2].body.messages), /الأحد/);
+    assert.deepEqual(['en', 'ar', 'he', 'xx', null, {}].map(readLang), ['en', 'ar', 'he', 'he', 'he', 'he']);
   }));
 
 test('model call: a cut-off, refused or text-only answer is an error', async () => {

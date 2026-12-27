@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>STUDENIQU</title>
+  <meta name="studeniqu-app" content="1">
+  <script src="js/i18n.js"></script>
   <meta name="theme-color" content="#FF8A4C">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&family=Cairo:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,6 +17,17 @@
   <header class="topbar">
     <h1 class="brand"><span class="brand-text">STUDENIQU</span></h1>
     <p class="tagline">ניהול משימות ותכנון למידה</p>
+    <!-- The left corner, in every language: the three language signs, and sign-out to their left. -->
+    <div class="corner" dir="rtl">
+    <!-- Three signs. The name is read by screen readers and shown on hover and focus. -->
+    <div id="lang-switch" class="lang-switch" role="group" aria-label="עברית, English, العربية" dir="rtl" data-lang="he" data-own-language>
+      <button type="button" value="he" lang="he" aria-pressed="true"><span class="lang-sign" aria-hidden="true">א</span><span class="lang-name">עברית</span></button>
+      <button type="button" value="en" lang="en" aria-pressed="false"><span class="lang-sign" aria-hidden="true">A</span><span class="lang-name">English</span></button>
+      <button type="button" value="ar" lang="ar" aria-pressed="false"><span class="lang-sign" aria-hidden="true">ع</span><span class="lang-name">العربية</span></button>
+    </div>
+    <button type="button" id="signout-btn" class="btn signout" hidden>יציאה</button>
+    </div>
+    <span id="lang-status" class="visually-hidden" role="status"></span>
     <div id="user-bar" class="user-bar" hidden>
       <span>מחובר/ת: <strong id="user-name"></strong></span>
       <span id="sync-status" class="muted" role="status"></span>
@@ -22,13 +35,13 @@
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
         <span id="notif-count" class="bell-count" aria-hidden="true" hidden>0</span>
       </button>
-      <button type="button" id="signout-btn" class="btn small">יציאה</button>
     </div>
     <div id="app-toolbar" class="toolbar" role="group" aria-label="נתונים" hidden>
       <button type="button" id="sample-btn" class="btn">טעינת נתוני דוגמה</button>
-      <button type="button" id="export-btn" class="btn">ייצוא נתונים</button>
-      <button type="button" id="import-btn" class="btn">ייבוא נתונים</button>
-      <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="קובץ נתונים לייבוא">
+      <button type="button" id="excel-btn" class="btn">ייצוא לאקסל</button>
+      <button type="button" id="export-btn" class="btn">גיבוי</button>
+      <button type="button" id="import-btn" class="btn">שחזור מגיבוי</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="קובץ גיבוי לשחזור">
       <span id="data-msg" class="muted" role="status"></span>
     </div>
   </header>
@@ -99,7 +112,7 @@
         <div class="ring" id="motivation-ring" role="img" aria-labelledby="motivation-count">
           <span class="ring-num" id="motivation-percent">0%</span>
         </div>
-        <span class="ring-label" id="motivation-count">0 מתוך 0 משימות הושלמו</span>
+        <span class="ring-label" id="motivation-count"></span>
       </div>
     </section>
 
@@ -310,6 +323,8 @@
   <script src="js/vendor/neon-auth.js"></script>
   <script src="js/vendor/neon-realtime.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/i18n/en.js"></script>
+  <script src="js/i18n/ar.js"></script>
   <script src="js/planner.js"></script>
   <script src="js/chat.js"></script>
   <script src="js/voice.js"></script>
@@ -317,6 +332,7 @@
   <script src="js/notify.js"></script>
   <script src="js/data.js"></script>
   <script src="js/search.js"></script>
+  <script src="js/excel.js"></script>
   <script src="js/syllabus.js"></script>
   <script src="js/suggest.js"></script>
   <script src="js/achievements.js"></script>
