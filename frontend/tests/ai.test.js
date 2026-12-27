@@ -40,6 +40,11 @@
       ok(!$('ai-note').hidden && /מודל AI חיצוני/.test($('ai-note').textContent));
     });
 
+    test('ai: the opening message invites free text instead of listing commands', function () {
+      ok(/לכתוב לי בחופשיות/.test($('chat-log').textContent));
+      ok(!/מקסימום 3 שעות/.test($('chat-log').textContent), 'no command list');
+    });
+
     test('ai: an answer changes the proposal and saves nothing', function () {
       var limits = {}; limits[new Date().getDay()] = 1;
       win.AI.next = function () { return Promise.resolve(answer({ dayLimits: limits })); };

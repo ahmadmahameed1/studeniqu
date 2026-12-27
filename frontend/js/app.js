@@ -655,7 +655,9 @@
   $('task-sort').addEventListener('change', renderTasks);
   $('task-search').addEventListener('input', renderTasks);
   $('propose-btn').addEventListener('click', function () {
-    propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. אפשר לבקש שינוי כאן.\n' + Chat.HELP);
+    propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. ' + (aiOn
+      ? 'אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".'
+      : 'אפשר לבקש שינוי כאן.\n' + Chat.HELP));
     moveFocus('draft-title');
   });
   $('replan-btn').addEventListener('click', function () {
