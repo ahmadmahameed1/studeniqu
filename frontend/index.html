@@ -7,17 +7,21 @@
   <meta name="theme-color" content="#FF8A4C">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <a class="skip-link" href="#app-view">דילוג לתוכן הראשי</a>
   <header class="topbar">
-    <h1>STUDENIQU</h1>
+    <h1 class="brand"><span class="brand-text">STUDENIQU</span></h1>
     <p class="tagline">ניהול משימות ותכנון למידה</p>
     <div id="user-bar" class="user-bar" hidden>
       <span>מחובר/ת: <strong id="user-name"></strong></span>
       <span id="sync-status" class="muted" role="status"></span>
+      <button type="button" id="notif-btn" class="btn small bell" aria-expanded="false" aria-controls="notif-panel" aria-label="התראות, אין התראות חדשות">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
+        <span id="notif-count" class="bell-count" aria-hidden="true" hidden>0</span>
+      </button>
       <button type="button" id="signout-btn" class="btn small">יציאה</button>
     </div>
     <div id="app-toolbar" class="toolbar" role="group" aria-label="נתונים" hidden>
@@ -28,6 +32,33 @@
       <span id="data-msg" class="muted" role="status"></span>
     </div>
   </header>
+
+  <!-- Notification center: smart reminders computed from the tasks (stage 1: in the site only, no external service) -->
+  <section id="notif-panel" class="notif-panel card" aria-labelledby="notif-title" hidden>
+    <div class="notif-head">
+      <h2 id="notif-title" tabindex="-1">התראות</h2>
+      <button type="button" id="notif-read-all" class="btn small">סימון הכול כנקרא</button>
+      <button type="button" id="notif-close" class="btn small" aria-label="סגירת ההתראות">✕</button>
+    </div>
+    <ul id="notif-list" class="notif-list"></ul>
+    <p id="notif-empty" class="muted" hidden>אין התראות כרגע. הכול בשליטה!</p>
+    <details class="notif-settings">
+      <summary>אילו תזכורות לקבל ומתי</summary>
+      <fieldset>
+        <legend>מבחנים</legend>
+        <label class="inline"><input type="checkbox" id="np-exams"> תזכורות לפני מבחנים</label>
+        <div class="notif-days" id="np-exam-days" role="group" aria-label="כמה ימים לפני מבחן"></div>
+      </fieldset>
+      <fieldset>
+        <legend>מועדי הגשה</legend>
+        <label class="inline"><input type="checkbox" id="np-deadlines"> תזכורות לפני הגשות</label>
+        <div class="notif-days" id="np-deadline-days" role="group" aria-label="כמה ימים לפני הגשה"></div>
+      </fieldset>
+      <label class="inline"><input type="checkbox" id="np-today"> ביום היעד עצמו</label>
+      <label class="inline"><input type="checkbox" id="np-overdue"> משימות שהמועד שלהן עבר</label>
+      <p class="muted small-print">מבחן מזוהה לפי שם המשימה (למשל "מבחן" או "בוחן"). ההעדפות וסימוני "נקרא" נשמרים בדפדפן הזה, לכל משתמש בנפרד.</p>
+    </details>
+  </section>
 
   <p id="loading" class="loading muted">טוען…</p>
 
@@ -142,6 +173,25 @@
             <button type="button" class="btn" id="task-cancel" hidden>ביטול עריכה</button>
           </div>
         </form>
+        <details id="syllabus" class="syllabus" hidden>
+          <summary>הוספת משימות מסילבוס <span class="badge">AI</span></summary>
+          <form id="syl-form" class="syl-form" autocomplete="off" aria-label="קריאת סילבוס">
+            <label>PDF, Word או תמונה<input id="syl-file" type="file" accept=".pdf,.docx,image/*"></label>
+            <label>או הדבקת טקסט<textarea id="syl-text" rows="2" maxlength="30000" placeholder="לדוגמה: תרגיל 3 להגשה עד 12.1.27"></textarea></label>
+            <p class="muted small">נשלח למודל AI חיצוני ולא נשמר אצלנו. עדיף בלי פרטים אישיים.</p>
+            <div class="form-actions"><button type="submit" id="syl-read" class="btn">מציאת מטלות</button></div>
+          </form>
+          <p id="syl-status" class="syl-status" role="status"></p>
+          <form id="syl-review" class="syl-review" autocomplete="off" aria-labelledby="syl-review-title" novalidate hidden>
+            <h3 id="syl-review-title" tabindex="-1">משימות לאישור</h3>
+            <ul id="syl-list" class="syl-list"></ul>
+            <p id="syl-error" class="note warn" role="alert" hidden></p>
+            <div class="form-actions">
+              <button type="submit" id="syl-add" class="btn primary">הוספה</button>
+              <button type="button" id="syl-cancel" class="btn">ביטול</button>
+            </div>
+          </form>
+        </details>
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="שם משימה או קורס">
         </label>
@@ -224,11 +274,37 @@
         </div>
       </section>
     </div>
+
+    <section class="achievements card" aria-labelledby="ach-title">
+      <div class="ach-head">
+        <h2 id="ach-title" tabindex="-1">ההישגים שלי</h2>
+        <span id="ach-count" class="badge"></span>
+      </div>
+      <div class="ach-week">
+        <div class="ach-week-top">
+          <span class="ach-week-title">ההתקדמות השבוע <span id="ach-week-range" class="muted"></span></span>
+          <strong id="ach-week-num"></strong>
+        </div>
+        <div class="ach-bar" id="ach-bar" role="progressbar" aria-labelledby="ach-week-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="ach-bar-fill" class="ach-bar-fill"></span>
+        </div>
+        <p id="ach-week-label" class="ach-week-line"></p>
+      </div>
+      <details class="ach-details">
+        <summary>כל התגים</summary>
+        <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
+      </details>
+    </section>
   </main>
 
   <footer class="footer muted">
     הנתונים נשמרים בחשבון שלך במסד הנתונים (Neon). את התוכנית בונה אלגוריתם לפי המועדים והזמינות. בקשות שינוי מובנות בעזרת מודל AI כשהוא זמין, ואחרת בזיהוי פקודות (ראו docs/PLAN.md).
   </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toast-text" class="toast-text"></span>
+    <button type="button" id="toast-close" class="btn small" aria-label="סגירת ההודעה" hidden>✕</button>
+  </div>
 
   <script src="js/vendor/neon-auth.js"></script>
   <script src="js/vendor/neon-realtime.js"></script>
@@ -237,8 +313,11 @@
   <script src="js/chat.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/motivation.js"></script>
+  <script src="js/notify.js"></script>
   <script src="js/data.js"></script>
   <script src="js/search.js"></script>
+  <script src="js/syllabus.js"></script>
+  <script src="js/achievements.js"></script>
   <script src="js/metrics.js"></script>
   <script src="data/sample-data.js"></script>
   <script src="js/charts.js"></script>

@@ -24,9 +24,13 @@
   /* Keep in sync with :root in css/style.css (the iframe test checks the current scheme matches). */
   var PALETTE = {
     light: { text: '#2b1d16', muted: '#6e5245', bg: '#fff8f1', card: '#ffffff', chip: '#fff0e6', warn: '#b32626',
-      'warn-bg': '#ffe5e2', primary: '#ff8a4c', 'primary-text': '#2b1408', 'control-border': '#94705c', focus: '#6447c9' },
+      'warn-bg': '#ffe5e2', primary: '#ff8a4c', 'primary-text': '#2b1408', 'control-border': '#94705c', focus: '#6447c9',
+      'title-1': '#b0461a', 'title-2': '#b32626', 'title-3': '#6447c9',
+      'bg-glow-1': '#ffe3d3', 'bg-glow-2': '#ece4ff', 'bg-glow-3': '#fff1c7' },
     dark: { text: '#fbefe6', muted: '#d2b8a9', bg: '#1c1411', card: '#271c17', chip: '#33251e', warn: '#ff9494',
-      'warn-bg': '#3d2323', primary: '#ff8a4c', 'primary-text': '#2b1408', 'control-border': '#a78a7a', focus: '#c6b4ff' }
+      'warn-bg': '#3d2323', primary: '#ff8a4c', 'primary-text': '#2b1408', 'control-border': '#a78a7a', focus: '#c6b4ff',
+      'title-1': '#ffa877', 'title-2': '#ff9494', 'title-3': '#c6b4ff',
+      'bg-glow-1': '#3a2318', 'bg-glow-2': '#2a2140', 'bg-glow-3': '#33281a' }
   };
   var SURFACES = ['bg', 'card', 'chip', 'warn-bg'];
 
@@ -41,6 +45,16 @@
         var r = A.contrastRatio(p[u], p[s]);
         if (r < 3) bad.push(u + ' on ' + s + ' = ' + r);
       });
+    });
+    ['bg-glow-1', 'bg-glow-2', 'bg-glow-3'].forEach(function (g) { // page background glows: text, muted, warn and title stay 4.5:1
+      ['text', 'muted', 'warn', 'title-1', 'title-2', 'title-3'].forEach(function (t) {
+        var r = A.contrastRatio(p[t], p[g]);
+        if (r < 4.5) bad.push(t + ' on ' + g + ' = ' + r);
+      });
+    });
+    ['title-1', 'title-2', 'title-3'].forEach(function (t) {      // main title gradient stops on the page: 4.5:1
+      var r = A.contrastRatio(p[t], p.bg);
+      if (r < 4.5) bad.push(t + ' on bg = ' + r);
     });
     var btn = A.contrastRatio(p['primary-text'], p.primary);
     if (btn < 4.5) bad.push('primary button text = ' + btn);
@@ -207,6 +221,30 @@
         });
       });
       ok(found, ':focus-visible { outline >= 2px } missing');
+    });
+
+    record('app: main title keeps its text, animates only without reduced motion, and has a high-contrast fallback', function () {
+      var h1 = doc.querySelector('h1');
+      eq(h1.textContent.trim(), 'STUDENIQU'); // screen readers read the heading text
+      var animated = [], motionSafe = false, forced = false;
+      ownSheets(doc).forEach(function (sheet) {
+        Array.prototype.forEach.call(sheet.cssRules, function (r) {
+          if (r.style && r.style.animationName && /\.brand/.test(r.selectorText)) animated.push(r.selectorText);
+          if (!r.media) return;
+          var inner = Array.prototype.map.call(r.cssRules, function (x) { return x.cssText; }).join(' ');
+          if (/prefers-reduced-motion: no-preference/.test(r.media.mediaText) && /\.brand-text[^}]*animation/.test(inner)) motionSafe = true;
+          if (/forced-colors: active/.test(r.media.mediaText) && /\.brand-text[^}]*canvastext/i.test(inner)) forced = true;
+        });
+      });
+      eq(animated, [], 'title animations outside a reduced-motion check');
+      ok(motionSafe, 'title entry animation inside @media (prefers-reduced-motion: no-preference)');
+      ok(forced, 'title falls back to CanvasText in forced-colors mode');
+    });
+
+    record('app: the achievements card comes after the tasks and the plan, with its badges folded', function () {
+      var card = doc.querySelector('.achievements');
+      ok(doc.getElementById('plan-title').compareDocumentPosition(card) & 4, 'card is after the plan'); // 4 = following
+      ok(!doc.querySelector('.ach-details').open, 'badges start folded');
     });
 
     record('app: small buttons are at least 24x24 px (WCAG 2.5.8)', function () {

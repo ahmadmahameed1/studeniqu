@@ -5,9 +5,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Hono } from 'hono';
 
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TOOL = 'update_plan';
-const DEFAULT_MODEL = 'claude-haiku-5-5';
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
 const MAX_TEXT = 500;
 const MAX_TASKS_SENT = 60; // the nearest due dates; keeps the cost of one request bounded
 const MAX_OUTPUT_TOKENS = 4000; // includes the model's thinking
@@ -200,18 +200,24 @@ export function readAnswer(input: any, req: PlanRequest): PlanReply {
 
 export type AskModel = (req: PlanRequest) => Promise<PlanReply>;
 
-// Null when the gateway is not set up; the app then uses its local command parser.
-export function createAskModel(env: Record<string, string | undefined>): AskModel | null {
+// Claude through the Neon AI Gateway, or null when the gateway is not set up.
+export function createGateway(env: Record<string, string | undefined>, timeout: number): Anthropic | null {
   const token = env.NEON_AI_GATEWAY_TOKEN;
   const base = env.NEON_AI_GATEWAY_BASE_URL;
   if (!token || !base) return null;
-  const client = new Anthropic({
+  return new Anthropic({
     apiKey: null, // never fall back to ANTHROPIC_API_KEY
     authToken: token,
     baseURL: `${base.replace(/\/+$/, '')}/anthropic`,
-    timeout: TIMEOUT_MS,
-    maxRetries: 0, // the app has a local fallback, so answer quickly and don't pay twice
+    timeout,
+    maxRetries: 0, // answer quickly and don't pay twice
   });
+}
+
+// Null when the gateway is not set up; the app then uses its local command parser.
+export function createAskModel(env: Record<string, string | undefined>): AskModel | null {
+  const client = createGateway(env, TIMEOUT_MS);
+  if (!client) return null;
   const model = env.AI_MODEL || DEFAULT_MODEL;
   return async (req) => {
     const message = await client.messages.create({
@@ -234,22 +240,23 @@ export function createAskModel(env: Record<string, string | undefined>): AskMode
 export type Limits = { perUser: number; total: number };
 export type TakeRequest = (userId: string) => Promise<boolean>;
 
-const limit = (v: string | undefined, fallback: number) => (v && /^\d+$/.test(v) ? Number(v) : fallback);
+export const limit = (v: string | undefined, fallback: number) => (v && /^\d+$/.test(v) ? Number(v) : fallback);
 export const limitsFrom = (env: Record<string, string | undefined>): Limits => ({
   perUser: limit(env.AI_DAILY_LIMIT, 20),
   total: limit(env.AI_DAILY_LIMIT_TOTAL, 300),
 });
 
 // Counts one request, only while under the limit. '*' is the row for all users together.
+// A prefix keeps a separate count for another feature ("import:" for syllabus imports).
 export const TAKE_SQL = `insert into ai_usage (user_id, day, requests)
   select $1::text, (now() at time zone 'Asia/Jerusalem')::date, 1 where $2::int > 0
   on conflict (user_id, day) do update set requests = ai_usage.requests + 1 where ai_usage.requests < $2::int
   returning requests`;
 
-export function createTake(query: (sql: string, params: unknown[]) => Promise<{ rows: unknown[] }>, limits: Limits): TakeRequest {
+export function createTake(query: (sql: string, params: unknown[]) => Promise<{ rows: unknown[] }>, limits: Limits, prefix = ''): TakeRequest {
   return async (userId) => {
-    if (!(await query(TAKE_SQL, [userId, limits.perUser])).rows.length) return false;
-    return (await query(TAKE_SQL, ['*', limits.total])).rows.length > 0;
+    if (!(await query(TAKE_SQL, [prefix + userId, limits.perUser])).rows.length) return false;
+    return (await query(TAKE_SQL, [`${prefix}*`, limits.total])).rows.length > 0;
   };
 }
 

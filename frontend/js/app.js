@@ -615,6 +615,99 @@
     $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
 
+  /* ---------- smart notifications (computed from the tasks; preferences and "read" kept per user in this browser) ---------- */
+
+  var N = window.Studeniqu.notify;
+  var notifList = [];
+  function notifKey() { return 'studeniqu.notify.' + ((user && (user.id || user.email)) || 'guest'); }
+  function notifStore() {
+    try {
+      var s = JSON.parse(localStorage.getItem(notifKey())) || {};
+      return { prefs: N.normalizePrefs(s.prefs), read: s.read && typeof s.read === 'object' ? s.read : {} };
+    } catch (e) { return { prefs: N.normalizePrefs(null), read: {} }; }
+  }
+  function notifSave(store) {
+    try { localStorage.setItem(notifKey(), JSON.stringify(store)); } catch (e) { /* storage full or blocked: works for this visit */ }
+  }
+
+  var NOTIF_KIND = { exam: 'מבחן', deadline: 'הגשה', today: 'היום', overdue: 'עבר המועד' };
+
+  function renderNotifications() {
+    var store = notifStore();
+    notifList = N.build(state.tasks, store.prefs, today());
+    var unread = N.unreadCount(notifList, store.read);
+    $('notif-count').textContent = unread > 9 ? '9+' : String(unread);
+    $('notif-count').hidden = unread === 0;
+    $('notif-btn').setAttribute('aria-label', N.bellLabel(unread));
+    $('notif-btn').classList.toggle('has-unread', unread > 0);
+    $('notif-read-all').disabled = unread === 0;
+    $('notif-empty').hidden = notifList.length > 0;
+
+    var ul = $('notif-list');
+    var key = focusedKey();
+    ul.textContent = '';
+    notifList.forEach(function (n) {
+      var isRead = !!store.read[n.id];
+      ul.appendChild(el('li', { class: 'notif ' + n.kind + (isRead ? ' read' : '') }, [
+        el('span', { class: 'notif-kind', text: NOTIF_KIND[n.kind] }),
+        el('p', { class: 'notif-text', text: n.text }),
+        el('span', { class: 'notif-date muted', text: formatDate(n.due) }),
+        isRead ? el('span', { class: 'notif-read muted', text: 'נקרא ✓' }) :
+          el('button', { type: 'button', class: 'btn small', text: 'סימון כנקרא', 'aria-label': 'סימון כנקרא: ' + n.text,
+            'data-focus': 'notif-' + n.id, onclick: function () { markNotifRead([n.id]); } })
+      ]));
+    });
+    if (key && key.indexOf('notif-') === 0) restoreFocus(key, 'notif-title');
+    renderNotifPrefs(store.prefs);
+  }
+
+  function markNotifRead(ids) {
+    var store = notifStore();
+    store.read = N.markRead(store.read, ids, notifList);
+    notifSave(store);
+    renderNotifications();
+  }
+
+  function dayLabel(d) { return d === 1 ? 'יום לפני' : d === 2 ? 'יומיים לפני' : d + ' ימים לפני'; }
+
+  function renderNotifPrefs(prefs) {
+    $('np-exams').checked = prefs.exams;
+    $('np-deadlines').checked = prefs.deadlines;
+    $('np-today').checked = prefs.dueToday;
+    $('np-overdue').checked = prefs.overdue;
+    [['np-exam-days', 'examDays', prefs.exams], ['np-deadline-days', 'deadlineDays', prefs.deadlines]].forEach(function (g) {
+      var box = $(g[0]);
+      if (box.childNodes.length === 0) {
+        N.DAY_CHOICES.forEach(function (d) {
+          var cb = el('input', { type: 'checkbox', value: String(d), onchange: function () { setDays(g[1], box); } });
+          box.appendChild(el('label', { class: 'inline chip-check' }, [cb, document.createTextNode(' ' + dayLabel(d))]));
+        });
+      }
+      Array.prototype.forEach.call(box.querySelectorAll('input'), function (cb) {
+        cb.checked = prefs[g[1]].indexOf(+cb.value) >= 0;
+        cb.disabled = !g[2];
+      });
+    });
+  }
+
+  function setNotifPref(name, value) {
+    var store = notifStore();
+    store.prefs[name] = value;
+    store.prefs = N.normalizePrefs(store.prefs);
+    notifSave(store);
+    renderNotifications();
+  }
+  function setDays(name, box) {
+    setNotifPref(name, Array.prototype.filter.call(box.querySelectorAll('input'), function (cb) { return cb.checked; })
+      .map(function (cb) { return +cb.value; }));
+  }
+
+  function toggleNotifPanel(open) {
+    $('notif-panel').hidden = !open;
+    $('notif-btn').setAttribute('aria-expanded', String(open));
+    if (open) moveFocus('notif-title'); else $('notif-btn').focus();
+  }
+
   /* Experimental charts: shown/hidden and table view are per-browser preferences. */
   var PREF_KEY = 'studeniqu.chartsPrefs';
   function chartPrefs() {
@@ -637,14 +730,92 @@
     renderCharts();
   }
 
+  /* ---------- achievements (computed from the account's data; completion dates and earned badges kept per user in this browser) ---------- */
+
+  var ACH = window.Studeniqu.achievements;
+  function achKey() { return 'studeniqu.achievements.' + ((user && (user.id || user.email)) || 'guest'); }
+  function achStore() {
+    try {
+      var s = JSON.parse(localStorage.getItem(achKey()));
+      return s && typeof s === 'object' ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function renderAchievements() {
+    var t0 = today();
+    var stored = achStore();
+    var first = !stored;               // first visit in this browser: earn quietly, no celebration for old data
+    stored = stored || {};
+    var tracked = ACH.trackCompletions(state.tasks, stored.seen || {}, stored.log || {}, t0);
+    var kept = stored.earned || {};
+    var list = ACH.evaluate(state, tracked.log, t0, kept);
+    var fresh = ACH.newlyEarned(list, kept);
+    var week = ACH.weekProgress(state.tasks, tracked.log, t0);
+    var earned = {};
+    Object.keys(kept).forEach(function (id) { earned[id] = kept[id]; });
+    fresh.forEach(function (b) { earned[b.id] = t0; });
+    var weekDone = week.due > 0 && week.done === week.due;
+    var celebrateWeek = !first && weekDone && stored.weekCelebrated !== week.start;
+    try {
+      localStorage.setItem(achKey(), JSON.stringify({ seen: tracked.seen, log: tracked.log, earned: earned,
+        weekCelebrated: weekDone ? week.start : stored.weekCelebrated || null }));
+    } catch (e) { /* storage blocked: the card still shows, nothing is remembered */ }
+
+    var count = list.filter(function (b) { return b.earned; }).length;
+    $('ach-count').textContent = count + ' מתוך ' + list.length + ' תגים';
+    $('ach-week-range').textContent = '(' + formatShort(week.start) + '–' + formatShort(week.end) + ')';
+    $('ach-week-num').textContent = week.due ? week.done + '/' + week.due : '—';
+    $('ach-bar-fill').style.width = week.percent + '%';
+    $('ach-bar').setAttribute('aria-valuenow', String(week.percent));
+    $('ach-bar').setAttribute('aria-valuetext', week.due ? week.done + ' מתוך ' + week.due + ' משימות השבוע' : 'אין משימות שמועדן השבוע');
+    $('ach-bar').classList.toggle('complete', weekDone);
+    $('ach-week-label').textContent = week.line + (week.completed ? ' (השבוע הושלמו ' + week.completed + ')' : '');
+
+    var ul = $('ach-list');
+    ul.textContent = '';
+    list.forEach(function (b) {
+      var isNew = fresh.some(function (f) { return f.id === b.id; });
+      ul.appendChild(el('li', { class: 'ach' + (b.earned ? ' earned' : '') + (isNew && !first ? ' new' : '') }, [
+        el('span', { class: 'ach-icon', 'aria-hidden': 'true', text: b.icon }),
+        el('span', { class: 'ach-name', text: b.name }),
+        el('span', { class: 'ach-hint', text: b.earned ? 'הושג ✓' : b.hint })
+      ]));
+    });
+
+    if (first) return;
+    var msg = ACH.celebrateText(fresh);
+    if (celebrateWeek) msg = (msg ? msg + ' ' : '') + 'השלמת את כל המשימות של השבוע!';
+    if (msg) showToast(msg);
+  }
+
+  function formatShort(iso) { return +iso.slice(8, 10) + '.' + +iso.slice(5, 7); }
+
+  var toastTimer = null;
+  function showToast(text) {
+    $('toast-text').textContent = text;
+    $('toast').classList.add('show');
+    $('toast-close').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 7000);
+  }
+  function hideToast() {
+    var hadFocus = $('toast').contains(document.activeElement);
+    $('toast').classList.remove('show');
+    $('toast-close').hidden = true;
+    $('toast-text').textContent = '';
+    if (hadFocus) moveFocus('ach-title');
+  }
+
   function render() {
     renderSummary();
+    renderAchievements();
     renderTasks();
     renderWeeklyTotal();
     renderApproved();
     renderToday();
     renderReplan();
     renderCharts();
+    renderNotifications();
   }
 
   /* ---------- wiring ---------- */
@@ -666,9 +837,21 @@
   });
   $('chat-form').addEventListener('submit', onChat);
   $('approve-btn').addEventListener('click', approve);
+  $('toast-close').addEventListener('click', hideToast);
   $('reject-btn').addEventListener('click', reject);
   $('charts-toggle').addEventListener('change', function (e) { setChartPref('show', e.target.checked); });
   $('charts-table').addEventListener('change', function (e) { setChartPref('table', e.target.checked); });
+  $('notif-btn').addEventListener('click', function () { toggleNotifPanel($('notif-panel').hidden); });
+  $('notif-close').addEventListener('click', function () { toggleNotifPanel(false); });
+  $('notif-read-all').addEventListener('click', function () {
+    markNotifRead(notifList.map(function (n) { return n.id; }));
+    moveFocus('notif-title');
+  });
+  $('notif-panel').addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleNotifPanel(false); });
+  $('np-exams').addEventListener('change', function (e) { setNotifPref('exams', e.target.checked); });
+  $('np-deadlines').addEventListener('change', function (e) { setNotifPref('deadlines', e.target.checked); });
+  $('np-today').addEventListener('change', function (e) { setNotifPref('dueToday', e.target.checked); });
+  $('np-overdue').addEventListener('change', function (e) { setNotifPref('overdue', e.target.checked); });
 
   /* ---------- data: sample, export, import ---------- */
 
@@ -720,6 +903,175 @@
       }
     };
     reader.readAsText(file);
+  });
+
+  /* ---------- tasks from a syllabus (AI) ---------- */
+
+  var Syl = window.Studeniqu.syllabus;
+  var sylRows = [];   // found items being reviewed; nothing is saved until the student adds them
+  var sylRun = 0;     // a late answer to an older request is ignored
+
+  function sylStatus(text) { $('syl-status').textContent = text; }
+  function sylError(text) { $('syl-error').textContent = text; $('syl-error').hidden = !text; }
+
+  function sylBusy(busy) {
+    $('syl-read').disabled = busy;
+    $('syl-form').setAttribute('aria-busy', String(busy));
+  }
+
+  function resetSyllabus() {
+    sylRun++;
+    sylRows = [];
+    $('syl-form').reset();
+    $('syl-list').textContent = '';
+    $('syl-review').hidden = true;
+    $('syl-form').hidden = false;
+    sylBusy(false);
+    sylError('');
+    sylStatus('');
+  }
+
+  function sylCount() {
+    var n = sylRows.filter(function (r) { return r.selected; }).length;
+    $('syl-add').textContent = n ? 'הוספת ' + Syl.countText(n) : 'הוספה';
+    $('syl-add').disabled = !n;
+  }
+
+  function renderSylRow(r, i) {
+    var field = function (label, key, attrs) {
+      var input = el('input', Object.assign({ id: 'syl-' + key + '-' + i, oninput: function (e) {
+        r[key] = e.target.value;
+        if (key === 'title' || key === 'course') title.textContent = r.title + (r.course ? ' (' + r.course + ')' : '');
+        // Filling in the missing date means the student wants the task.
+        if (key === 'due' && r.note === 'nodate' && r.due && !r.selected) { r.selected = box.checked = true; sylCount(); }
+      } }, attrs));
+      input.value = r[key];
+      return el('label', null, [
+        el('span', null, [document.createTextNode(label), el('span', { class: 'visually-hidden', text: ' של ' + name })]),
+        input
+      ]);
+    };
+    var name = r.title;
+    var title = el('span', { text: name + (r.course ? ' (' + r.course + ')' : '') });
+    var box = el('input', { type: 'checkbox', onchange: function (e) { r.selected = e.target.checked; sylCount(); } });
+    box.checked = r.selected;
+    return el('li', { class: 'syl-item' }, [
+      el('label', { class: 'inline syl-pick' }, [box, title]),
+      el('div', { class: 'syl-fields' }, [
+        field('מועד הגשה', 'due', { type: 'date' }),
+        field('שעות עבודה', 'hours', { type: 'number', min: '0', max: '200', step: '0.5', placeholder: 'לא חובה' })
+      ]),
+      r.note ? el('p', { class: 'syl-note', text: Syl.noteText(r.note) }) : null,
+      el('details', null, [
+        el('summary', null, [document.createTextNode('מקור ועריכה'), el('span', { class: 'visually-hidden', text: ' של ' + name })]),
+        r.source ? el('p', { class: 'muted small', text: 'במסמך: "' + r.source + '"' }) : null,
+        el('div', { class: 'syl-fields' }, [
+          field('כותרת', 'title', { maxlength: '120' }),
+          field('קורס', 'course', { maxlength: '80' })
+        ])
+      ])
+    ]);
+  }
+
+  function fileError() { return Object.assign(new Error('file'), { status: 415 }); }
+
+  /* A photo is redrawn as a smaller JPEG: cheaper to read, and the location saved by the camera is left out. */
+  function shrinkImage(file) {
+    return createImageBitmap(file).then(function (img) {
+      var scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // transparent pictures would turn black in a JPEG
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(fileError()); }, 'image/jpeg', 0.85);
+      });
+    }, function () { throw fileError(); });
+  }
+
+  /* Only the text part of a Word file is sent. */
+  function slimWord(file) {
+    return file.arrayBuffer().then(function (buffer) {
+      var slim = Syl.slimWord(new Uint8Array(buffer));
+      if (!slim) throw fileError();
+      if (slim.length > Syl.MAX_FILE_BYTES) throw Object.assign(new Error('file'), { status: 413 });
+      return new Blob([slim]);
+    }, function () { throw fileError(); });
+  }
+
+  function toBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result).split(',')[1] || ''); };
+      reader.onerror = function () { reject(fileError()); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  $('syl-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var file = $('syl-file').files[0];
+    var text = $('syl-text').value.trim();
+    if (!file && !text) { sylStatus('בחרו קובץ או הדביקו טקסט.'); return; }
+    if (file && text) { sylStatus('בחרו אחד מהשניים: קובץ או טקסט.'); return; }
+    var problem = file ? Syl.fileProblem(file) : '';
+    if (problem) { sylStatus(problem); return; }
+    var run = ++sylRun;
+    $('syl-review').hidden = true;
+    sylBusy(true);
+    sylStatus('קורא את המסמך…');
+    var ready = !file ? Promise.resolve({ text: text }) :
+      (Syl.isImage(file) ? shrinkImage(file) : Syl.isWord(file) ? slimWord(file) : Promise.resolve(file)).then(toBase64).then(function (data) { return { file: data }; });
+    ready.then(function (doc) {
+      return Cloud.readSyllabus(doc, today());
+    }).then(function (res) {
+      if (run !== sylRun) return;
+      sylBusy(false);
+      sylRows = Syl.reviewRows(res.items, state.tasks, today());
+      sylStatus(Syl.foundText(sylRows.length));
+      if (!sylRows.length) return;
+      sylError('');
+      var list = $('syl-list');
+      list.textContent = '';
+      sylRows.forEach(function (r, i) { list.appendChild(renderSylRow(r, i)); });
+      sylCount();
+      $('syl-review').hidden = false;
+      $('syl-form').hidden = true; // one step at a time keeps the screen short; cancel brings it back
+      moveFocus('syl-review-title');
+    }).catch(function (err) {
+      if (run !== sylRun) return;
+      sylBusy(false);
+      sylStatus(Syl.errorText(err && err.status));
+    });
+  });
+
+  $('syl-review').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var res = Syl.toTasks(sylRows, state.tasks.length, uid);
+    if (res.error) {
+      sylError(res.error);
+      if (res.row >= 0) {
+        var details = $('syl-' + res.field + '-' + res.row).closest('details.syllabus details');
+        if (details) details.open = true;
+        moveFocus('syl-' + res.field + '-' + res.row);
+      }
+      return;
+    }
+    state.tasks = state.tasks.concat(res.tasks);
+    save();
+    render();
+    resetSyllabus();
+    sylStatus(Syl.addedText(res.tasks));
+    moveFocus('tasks-title');
+  });
+
+  $('syl-cancel').addEventListener('click', function () {
+    resetSyllabus();
+    sylStatus('לא נוספו משימות.');
+    $('syl-file').focus();
   });
 
   /* ---------- live notes (Neon Realtime, beta) ---------- */
@@ -806,6 +1158,7 @@
     $('app-view').hidden = view !== 'app';
     $('app-toolbar').hidden = view !== 'app';
     $('user-bar').hidden = view !== 'app';
+    if (view !== 'app') $('notif-panel').hidden = true;
   }
 
   function authError(text) {
@@ -872,6 +1225,9 @@
       aiOn = remote.aiPlanning === true;
       aiPending = null;
       $('ai-note').hidden = !aiOn;
+      resetSyllabus();
+      $('syllabus').hidden = !aiOn;
+      $('syllabus').open = false;
       draft = null;
       $('draft').hidden = true;
       resetForm();
