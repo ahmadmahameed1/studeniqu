@@ -532,6 +532,20 @@
     renderDays($('approved-days'), plan);
   }
 
+  /* "מה לומדים היום": today's sessions from the approved plan, with each task's current status. */
+  function renderToday() {
+    var list = P.todaySessions(state.approvedPlan, state.tasks, today());
+    $('today-text').textContent = P.todayText(!!state.approvedPlan, list);
+    var ul = $('today-list');
+    ul.textContent = '';
+    list.forEach(function (s) {
+      ul.appendChild(el('li', { class: s.done ? 'done' : '' }, [
+        el('span', { class: 'today-title', text: s.title }),
+        el('span', { class: 'today-meta', text: (s.course ? s.course + ' · ' : '') + (s.hours === 1 ? 'שעה אחת' : s.hours + ' שעות') + (s.done ? ' · הושלם' : '') })
+      ]));
+    });
+  }
+
   function renderReplan() {
     var missed = P.missedSessions(state.approvedPlan, state.tasks, today());
     var banner = $('replan-banner');
@@ -589,6 +603,7 @@
     renderTasks();
     renderWeeklyTotal();
     renderApproved();
+    renderToday();
     renderReplan();
     renderCharts();
   }

@@ -435,6 +435,39 @@
     eq(P.loadText(10, 14.5), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 14.5 שעות. חסרות 4.5 שעות פנויות.');
   });
 
+  var TODAY_PLAN = { days: [
+    { date: '2026-11-21', sessions: [{ taskId: 'x', title: 'x', course: '', hours: 2 }] },
+    { date: TODAY, sessions: [
+      { taskId: 'x', title: 'old name', course: '', hours: 2 },
+      { taskId: 'y', title: 'y', course: '', hours: 1.5 },
+      { taskId: 'x', title: 'old name', course: '', hours: 0.5 },
+      { taskId: 'gone', title: 'deleted', course: '', hours: 1 }
+    ] }
+  ] };
+  var TODAY_TASKS = [
+    task('x', TODAY, 5, { title: 'תרגיל 3', course: 'מבני נתונים' }),
+    task('y', TODAY, 2, { title: 'קריאה', status: 'done' })
+  ];
+
+  test('today: sessions of today, one entry per task, current title, deleted tasks skipped', function () {
+    eq(P.todaySessions(TODAY_PLAN, TODAY_TASKS, TODAY), [
+      { taskId: 'x', title: 'תרגיל 3', course: 'מבני נתונים', hours: 2.5, done: false },
+      { taskId: 'y', title: 'קריאה', course: '', hours: 1.5, done: true }
+    ]);
+    eq(P.todaySessions(TODAY_PLAN, TODAY_TASKS, '2026-11-23'), []);
+    eq(P.todaySessions(null, TODAY_TASKS, TODAY), []);
+  });
+
+  test('today: Hebrew line for no plan, nothing today, partly done and all done', function () {
+    eq(P.todayText(false, []), 'עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.');
+    eq(P.todayText(true, []), 'אין להיום מקטעי למידה בתוכנית המאושרת.');
+    var list = P.todaySessions(TODAY_PLAN, TODAY_TASKS, TODAY);
+    eq(P.todayText(true, list), 'היום מתוכננות 4 שעות ל-2 משימות. הושלמו 1 מתוך 2.');
+    eq(P.todayText(true, list.slice(0, 1)), 'היום מתוכננות 2.5 שעות למשימה אחת.');
+    eq(P.todayText(true, list.slice(1)), 'היום מתוכננות 1.5 שעות למשימה אחת. כל המשימות של היום הושלמו!');
+    eq(P.todayText(true, [{ hours: 1, done: false }]), 'היום מתוכננת שעה אחת למשימה אחת.');
+  });
+
   test('cloud: Hebrew messages for sign-in errors', function () {
     var C = window.Studeniqu.cloud;
     eq(C.authMessage({ code: 'INVALID_EMAIL_OR_PASSWORD' }), 'האימייל או הסיסמה שגויים.');

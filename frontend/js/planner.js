@@ -171,6 +171,39 @@
     return missed;
   }
 
+  /*
+   * What the approved plan has for today: one entry per task (sessions of the same task are added up),
+   * in plan order, with the task's current title, course and status. Sessions of deleted tasks are skipped.
+   */
+  function todaySessions(plan, tasks, todayISO) {
+    if (!plan || !plan.days) return [];
+    var day = plan.days.filter(function (d) { return d.date === todayISO; })[0];
+    if (!day) return [];
+    var byId = {};
+    (tasks || []).forEach(function (t) { byId[t.id] = t; });
+    var list = [], seen = {};
+    day.sessions.forEach(function (s) {
+      var t = byId[s.taskId];
+      if (!t) return;
+      if (seen[s.taskId]) { seen[s.taskId].hours = round(seen[s.taskId].hours + s.hours); return; }
+      seen[s.taskId] = { taskId: t.id, title: t.title, course: t.course || '', hours: s.hours, done: t.status === 'done' };
+      list.push(seen[s.taskId]);
+    });
+    return list;
+  }
+
+  /* Hebrew line for the "today" card. */
+  function todayText(hasPlan, list) {
+    if (!hasPlan) return 'עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.';
+    if (!list.length) return 'אין להיום מקטעי למידה בתוכנית המאושרת.';
+    var hours = round(list.reduce(function (s, x) { return s + x.hours; }, 0));
+    var done = list.filter(function (x) { return x.done; }).length;
+    var line = 'היום ' + (hours === 1 ? 'מתוכננת שעה אחת' : 'מתוכננות ' + hours + ' שעות') +
+      (list.length === 1 ? ' למשימה אחת.' : ' ל-' + list.length + ' משימות.');
+    if (done === list.length) return line + ' כל המשימות של היום הושלמו!';
+    return done ? line + ' הושלמו ' + done + ' מתוך ' + list.length + '.' : line;
+  }
+
   var api = {
     DAY_NAMES: DAY_NAMES,
     toISO: toISO,
@@ -185,7 +218,9 @@
     loadText: loadText,
     defaultOptions: defaultOptions,
     buildPlan: buildPlan,
-    missedSessions: missedSessions
+    missedSessions: missedSessions,
+    todaySessions: todaySessions,
+    todayText: todayText
   };
 
   root.Studeniqu = root.Studeniqu || {};
