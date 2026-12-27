@@ -1,4 +1,4 @@
-/* AI planning in the real app, in an iframe with a fake account and a fake AI answer. Runs after a11y.test.js. */
+/* AI planning and syllabus import in the real app, in an iframe with a fake account and a fake AI answer. Runs after a11y.test.js. */
 (function () {
   'use strict';
 
@@ -16,7 +16,8 @@
     'C.currentUser = function () { return Promise.resolve({ name: "בדיקה" }); };' +
     'C.loadState = function () { return Promise.resolve({ saved: true, aiPlanning: true, availability: {0:3,1:3,2:3,3:3,4:3,5:3,6:3},' +
     ' tasks: [{ id: "t1", title: "עבודה", course: "", due: "2099-01-01", estHours: 10, status: "todo", subtasks: [] }] }); };' +
-    'C.saveState = function () { window.AI.saves++; return Promise.resolve({ ok: true }); };' +
+    'C.saveState = function (s) { window.AI.saves++; window.AI.saved = s; return Promise.resolve({ ok: true }); };' +
+    'C.readSyllabus = function (doc) { window.AI.calls.push(doc); return window.AI.next(); };' +
     'C.planChat = function (text, options) { window.AI.calls.push({ text: text, options: options }); return window.AI.next(); };' +
     'C.sealNotes = C.addNote = C.deleteNote = never;' +
     '})();<\/script>';
@@ -96,6 +97,97 @@
       return tick().then(function () {
         ok($('draft').hidden, 'the proposal stays closed');
         eq(win.AI.saves, 0);
+      });
+    });
+
+    var found = function () {
+      return { items: [
+        { title: 'תרגיל 4', course: 'סטטיסטיקה', due: '2098-01-05', estHours: null, dateGuessed: false, source: 'תרגיל 4 5.1.98' },
+        { title: 'מצגת', course: 'סטטיסטיקה', due: null, estHours: null, dateGuessed: false, source: 'מצגת, יפורסם בהמשך' }
+      ] };
+    };
+    var readText = function () {
+      $('syllabus').open = true;
+      $('syl-text').value = 'תרגיל 4 5.1.98';
+      $('syl-form').requestSubmit();
+      return tick();
+    };
+    var titles = function () { return Array.prototype.map.call(win.document.querySelectorAll('.task-title'), function (t) { return t.textContent; }); };
+
+    test('syllabus: found items wait for approval, and cancel adds nothing', function () {
+      win.AI.next = function () { return Promise.resolve(found()); };
+      return readText().then(function () {
+        eq(win.AI.calls[0], { text: 'תרגיל 4 5.1.98' });
+        ok(!$('syl-review').hidden);
+        eq($('syl-list').children.length, 2);
+        eq($('syl-add').textContent, 'הוספת משימה אחת');
+        ok(/במסמך: "תרגיל 4 5.1.98"/.test($('syl-list').textContent));
+        ok($('syl-form').hidden, 'only the review is shown');
+        eq(titles(), ['עבודה']);
+        $('syl-cancel').click();
+        ok(!$('syl-form').hidden);
+        ok($('syl-review').hidden); eq(titles(), ['עבודה']); eq(win.AI.saves, 0);
+      });
+    });
+
+    test('syllabus: every field of the review has its own name', function () {
+      win.AI.next = function () { return Promise.resolve(found()); };
+      return readText().then(function () {
+        eq(window.StudeniquA11y.audit(win.document), []);
+        var names = Array.prototype.map.call($('syl-list').querySelectorAll('input'), window.StudeniquA11y.accessibleName);
+        eq(names.filter(function (n, i) { return names.indexOf(n) !== i; }), [], 'repeated names');
+        $('syl-cancel').click();
+      });
+    });
+
+    test('syllabus: a photo is sent as a smaller JPEG', function () {
+      var canvas = document.createElement('canvas');
+      canvas.width = 3000; canvas.height = 1500;
+      win.AI.next = function () { return Promise.resolve({ items: [] }); };
+      return new Promise(function (r) { canvas.toBlob(r, 'image/png'); }).then(function (blob) {
+        var dt = new win.DataTransfer();
+        dt.items.add(new win.File([blob], 'photo.png', { type: 'image/png' }));
+        $('syl-file').files = dt.files;
+        $('syl-form').requestSubmit();
+        return waitFor(function () { return win.AI.calls.length; });
+      }).then(function () {
+        return new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onload = function () { resolve(img); };
+          img.onerror = reject;
+          img.src = 'data:image/jpeg;base64,' + win.AI.calls[0].file;
+        });
+      }).then(function (img) {
+        eq([img.width, img.height], [2000, 1000]);
+        ok(/^\/9j\//.test(win.AI.calls[0].file), 'JPEG');
+        ok(/לא נמצאו/.test($('syl-status').textContent));
+        $('syl-form').reset();
+      });
+    });
+
+    test('syllabus: a failed read explains itself and adds nothing', function () {
+      win.AI.next = function () { return Promise.reject(Object.assign(new Error('x'), { status: 422 })); };
+      return readText().then(function () {
+        ok(/20 עמודים/.test($('syl-status').textContent));
+        ok($('syl-review').hidden); ok(!$('syl-read').disabled); eq(titles(), ['עבודה']);
+      });
+    });
+
+    test('syllabus: approved items are saved with the corrections', function () {
+      win.AI.next = function () { return Promise.resolve(found()); };
+      return readText().then(function () {
+        var set = function (id, v) { $(id).value = v; $(id).dispatchEvent(new win.Event('input', { bubbles: true })); };
+        set('syl-hours-0', '3');
+        set('syl-due-1', '2098-02-01'); // a date for the item that had none also selects it
+        eq($('syl-add').textContent, 'הוספת 2 משימות');
+        $('syl-review').requestSubmit();
+        eq(titles().slice().sort(), ['מצגת', 'עבודה', 'תרגיל 4'].sort());
+        ok($('syl-review').hidden);
+        return new Promise(function (r) { setTimeout(r, 700); });
+      }).then(function () {
+        eq(win.AI.saves, 1);
+        var t = win.AI.saved.tasks.filter(function (x) { return x.title === 'תרגיל 4'; })[0];
+        eq([t.due, t.estHours, t.status], ['2098-01-05', 3, 'todo']);
       });
     });
 

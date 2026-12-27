@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createReadSyllabus, createImportRoutes, importLimitsFrom } from './ai-import.ts';
 import { createAskModel, createPlanRoutes, createTake, limitsFrom } from './ai-plan.ts';
 import { createNotesRealtime, notesQuery } from './notes-live.ts';
 
@@ -159,6 +160,7 @@ const requireUser = async (c: any, next: () => Promise<void>) => {
 };
 app.use('/state', requireUser);
 app.use('/plan/*', requireUser);
+app.use('/import/*', requireUser);
 app.use('/notes', requireUser);
 app.use('/notes/*', requireUser);
 
@@ -166,6 +168,16 @@ app.use('/notes/*', requireUser);
 app.route(
   '/plan',
   createPlanRoutes({ ask: askModel, take: createTake((sql, params) => pool.query(sql, params), limitsFrom(process.env)), validate: validateState })
+);
+
+// Assignments found in a syllabus: POST /import/syllabus. The document is not stored, and the tasks are saved only
+// after the student approves them in the app.
+app.route(
+  '/import',
+  createImportRoutes({
+    read: createReadSyllabus(process.env),
+    take: createTake((sql, params) => pool.query(sql, params), importLimitsFrom(process.env), 'import:'),
+  })
 );
 
 // Seal the signed-in user's notes query. The client subscribes with it and renews it before it expires (60 s).

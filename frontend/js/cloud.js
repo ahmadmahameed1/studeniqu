@@ -199,6 +199,11 @@
     });
   }
 
+  /* Assignments found in a syllabus. doc is { text } or { file: base64 } (PDF, Word or a picture). The document is not stored and nothing is saved. */
+  function readSyllabus(doc, todayISO) {
+    return api('POST', '/import/syllabus', doc.file ? { today: todayISO, file: doc.file } : { today: todayISO, text: doc.text });
+  }
+
   /* Live notes (Neon Realtime): the API seals the signed-in user's query; writes return their txid. */
   function sealNotes() { return api('POST', '/notes/live', {}); }
   function addNote(id, body) { return api('POST', '/notes', { id: id, body: body }); }
@@ -206,6 +211,7 @@
 
   S.cloud = {
     planChat: planChat,
+    readSyllabus: readSyllabus,
     sealNotes: sealNotes,
     addNote: addNote,
     deleteNote: deleteNote,
