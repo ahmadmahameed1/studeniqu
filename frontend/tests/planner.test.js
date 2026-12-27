@@ -262,16 +262,38 @@
 
   (window.STUDENIQU_EXTRA_TESTS || []).forEach(function (t) { test(t.name, t.fn); });
 
-  var failed = results.filter(function (r) { return !r.ok; }).length;
-  var ul = document.getElementById('results');
-  results.forEach(function (r) {
-    var li = document.createElement('li');
-    li.className = r.ok ? 'pass' : 'fail';
-    li.textContent = (r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ': ' + r.err);
-    ul.appendChild(li);
+  // Regression: sign-in worked but loading failed, because the token was read from the wrong response.
+  function cloudLoadsWithToken() {
+    var S = window.Studeniqu, realFetch = window.fetch, calls = [];
+    var jwt = 'h.' + btoa(JSON.stringify({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + 900 })) + '.s';
+    var name = 'cloud: loading data asks Neon Auth for a token and sends it to the API';
+    window.fetch = function (url, opts) {
+      calls.push({ url: String(url), opts: opts || {} });
+      var body = String(url) === S.config.authUrl + '/token' ? { token: jwt } : { saved: false, tasks: [] };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    };
+    return S.cloud.loadState().then(function (state) {
+      eq(calls.map(function (c) { return c.url; }), [S.config.authUrl + '/token', S.config.apiUrl + '/state']);
+      eq(calls[0].opts.credentials, 'include');
+      eq(calls[1].opts.headers.Authorization, 'Bearer ' + jwt);
+      eq(state.saved, false);
+    }).then(function () { results.push({ name: name, ok: true }); },
+      function (e) { results.push({ name: name, ok: false, err: e.message }); })
+      .then(function () { window.fetch = realFetch; });
+  }
+
+  cloudLoadsWithToken().then(function () {
+    var failed = results.filter(function (r) { return !r.ok; }).length;
+    var ul = document.getElementById('results');
+    results.forEach(function (r) {
+      var li = document.createElement('li');
+      li.className = r.ok ? 'pass' : 'fail';
+      li.textContent = (r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ': ' + r.err);
+      ul.appendChild(li);
+    });
+    var summary = document.getElementById('summary');
+    summary.textContent = (results.length - failed) + ' / ' + results.length + ' עברו';
+    summary.className = failed ? 'fail' : 'pass';
+    window.TEST_RESULTS = { total: results.length, failed: failed, results: results };
   });
-  var summary = document.getElementById('summary');
-  summary.textContent = (results.length - failed) + ' / ' + results.length + ' עברו';
-  summary.className = failed ? 'fail' : 'pass';
-  window.TEST_RESULTS = { total: results.length, failed: failed, results: results };
 })();
