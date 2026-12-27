@@ -65,14 +65,18 @@
   }
 
   function defaultOptions() {
-    return { mode: 'week', excludedDays: [], maxPerDay: null, extraHours: {} };
+    return {
+      mode: 'week', excludedDays: [], maxPerDay: null, extraHours: {},
+      dayLimits: {}, priorityTasks: [], skippedTasks: []
+    };
   }
 
   /*
    * Build a proposed plan.
    * tasks: [{id, title, course, due:'YYYY-MM-DD', estHours, status, subtasks:[{title, done}]}]
    * availability: {0..6: hours} (0 = Sunday)
-   * options: {mode:'day'|'week', excludedDays:[weekday], maxPerDay:number|null, extraHours:{weekday:hours}}
+   * options: {mode:'day'|'week', excludedDays:[weekday], maxPerDay:number|null, extraHours:{weekday:hours},
+   *           dayLimits:{weekday:hours}, priorityTasks:[taskId] (planned first), skippedTasks:[taskId] (left out)}
    */
   function buildPlan(tasks, availability, options, todayISO) {
     var opts = Object.assign(defaultOptions(), options || {});
@@ -86,15 +90,24 @@
       var cap = Number(availability[wd]) || 0;
       if (opts.maxPerDay != null) cap = Math.min(cap, opts.maxPerDay);
       cap += Number(opts.extraHours[wd]) || 0;
+      if (opts.dayLimits[wd] != null) cap = Math.min(cap, Number(opts.dayLimits[wd]) || 0);
       if (opts.excludedDays.indexOf(wd) !== -1) cap = 0;
       days.push({ date: date, weekday: wd, capacity: round(cap), free: round(cap), sessions: [] });
     }
 
-    var open = tasks.filter(function (t) { return t.status !== 'done'; });
+    var isSkipped = function (t) { return opts.skippedTasks.indexOf(t.id) !== -1; };
+    var rank = function (t) {
+      var i = opts.priorityTasks.indexOf(t.id);
+      return i === -1 ? opts.priorityTasks.length : i;
+    };
+    var notDone = tasks.filter(function (t) { return t.status !== 'done'; });
+    var skipped = notDone.filter(isSkipped);
+    var open = notDone.filter(function (t) { return !isSkipped(t); });
     var missingEstimate = open.filter(function (t) { return !(t.estHours > 0); });
     var plannable = open
       .filter(function (t) { return remainingHours(t) > 0; })
       .sort(function (a, b) {
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
         var ao = isOverdue(a, todayISO), bo = isOverdue(b, todayISO);
         if (ao !== bo) return ao ? -1 : 1;
         var ad = a.due || '9999-12-31', bd = b.due || '9999-12-31';
@@ -129,6 +142,7 @@
       days: days,
       shortfall: shortfall,
       missingEstimate: missingEstimate.map(function (t) { return { taskId: t.id, title: t.title }; }),
+      skipped: skipped.map(function (t) { return { taskId: t.id, title: t.title }; }),
       totalPlanned: totalPlanned
     };
   }

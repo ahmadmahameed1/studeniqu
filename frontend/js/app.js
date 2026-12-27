@@ -340,7 +340,11 @@
       box.appendChild(el('div', { class: 'note info', text: 'משימות בלי משך משוער לא נכנסו לתוכנית: ' +
         plan.missingEstimate.map(function (m) { return m.title; }).join(', ') + '. הוסיפו משך בעריכה.' }));
     }
-    if (!plan.totalPlanned && !plan.shortfall.length && !plan.missingEstimate.length) {
+    if (plan.skipped.length) {
+      box.appendChild(el('div', { class: 'note info', text: 'משימות שלא נכללו לפי בקשתך: ' +
+        plan.skipped.map(function (s) { return s.title; }).join(', ') + '.' }));
+    }
+    if (!plan.totalPlanned && !plan.shortfall.length && !plan.missingEstimate.length && !plan.skipped.length) {
       box.appendChild(el('div', { class: 'note info', text: 'אין משימות פתוחות לתכנן, או שאין זמן פנוי בטווח.' }));
     }
   }
@@ -372,21 +376,56 @@
     renderDays($('draft-days'), plan);
     document.querySelector('input[name="mode"][value="' + opts.mode + '"]').checked = true;
     if (intro) {
+      aiPending = null; // a request about the previous proposal no longer matters
       $('chat-log').textContent = '';
       addMsg(intro, 'bot');
     }
   }
 
+  var aiOn = false;      // the server has an AI model configured
+  var aiPending = null;  // the "thinking" message while a request is running
+
   function onChat(e) {
     e.preventDefault();
-    if (!draft) return;
+    if (!draft || aiPending) return;
     var text = $('chat-input').value.trim();
     if (!text) return;
     var spoken = voiceText !== null;
     hideVoiceConfirm();
     addMsg((spoken ? '(בדיבור) ' : '') + text, 'user');
     $('chat-input').value = '';
-    var res = Chat.applyCommand(text, draft.options);
+    if (aiOn) askAi(text);
+    else showChange(Chat.applyCommand(text, draft.options));
+  }
+
+  /*
+   * Free text goes to the AI model. If it is unavailable or the daily limit is reached, the local command
+   * parser answers instead, so planning never depends on the model.
+   */
+  function askAi(text) {
+    var asked = draft;
+    var waiting = el('div', { class: 'msg bot', text: 'חושב על זה…' });
+    aiPending = waiting;
+    $('chat-log').appendChild(waiting);
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+    var finish = function (show) {
+      waiting.remove();
+      if (aiPending === waiting) aiPending = null;
+      if (draft === asked) show(); // ignore a late answer: the plan was approved, rejected or proposed again
+    };
+    Cloud.planChat(text, asked.options, state, today()).then(function (res) {
+      finish(function () { showChange(res); });
+    }, function (err) {
+      finish(function () {
+        addMsg(err && err.status === 429 ?
+          'הגעת למספר בקשות ה-AI להיום. אפשר להמשיך עם פקודות קצרות.' :
+          'סוכן ה-AI לא זמין כרגע. עניתי לפי זיהוי פקודות.', 'bot');
+        showChange(Chat.applyCommand(text, asked.options));
+      });
+    });
+  }
+
+  function showChange(res) {
     addMsg(res.reply, 'bot');
     if (res.ok) {
       propose(res.options); // focus stays in the chat input
@@ -782,6 +821,9 @@
         approvedPlan: remote.approvedPlan || null,
         planningSessions: remote.planningSessions || []
       } : emptyState();
+      aiOn = remote.aiPlanning === true;
+      aiPending = null;
+      $('ai-note').hidden = !aiOn;
       draft = null;
       $('draft').hidden = true;
       resetForm();
