@@ -306,6 +306,41 @@
     eq(S.resultText(0, 5), 'מוצגות 0 מתוך 5 משימות');
   });
 
+  var SORT_TASKS = [
+    task('b', '2026-11-25', 1, { title: 'בוחן', course: 'פיזיקה' }),
+    task('a', '2026-11-20', 2, { title: 'אנליזה', course: 'מתמטיקה', status: 'doing' }), // overdue
+    task('d', '2026-11-19', 9, { title: 'דוח', course: 'אנגלית', status: 'done' }),
+    task('c', '', 5, { title: 'גיליון', course: '' }),
+    task('e', '2026-11-23', 3, { title: 'הגשה', course: 'מתמטיקה' })
+  ];
+  function ids(list) { return list.map(function (t) { return t.id; }); }
+
+  test('sort: "smart" keeps the original order (overdue first, then due date, done last)', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'smart', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'unknown', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: by due date, tasks without a date after the dated ones', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'due', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: by course (Hebrew order, no course last) and by title', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'course', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'title', TODAY)), ['a', 'b', 'c', 'e', 'd']);
+  });
+
+  test('sort: by hours left, most first; uses the given hours function', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'hours', TODAY)), ['c', 'e', 'a', 'b', 'd']);
+    var half = task('f', '2026-11-24', 8, { subtasks: [{ title: 'x', done: true }, { title: 'y', done: false }] });
+    eq(ids(S.sortTasks(SORT_TASKS.concat([half]), 'hours', TODAY, P.remainingHours)), ['c', 'f', 'e', 'a', 'b', 'd']);
+  });
+
+  test('sort: returns a copy and leaves the input unchanged', function () {
+    var before = ids(SORT_TASKS);
+    S.sortTasks(SORT_TASKS, 'title', TODAY);
+    eq(ids(SORT_TASKS), before);
+  });
+
   var M = window.Studeniqu.metrics;
 
   test('metrics: duration in whole seconds, never negative', function () {
