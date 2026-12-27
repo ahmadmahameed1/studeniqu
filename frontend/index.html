@@ -38,9 +38,10 @@
     </div>
     <div id="app-toolbar" class="toolbar" role="group" aria-label="נתונים" hidden>
       <button type="button" id="sample-btn" class="btn">טעינת נתוני דוגמה</button>
-      <button type="button" id="export-btn" class="btn">ייצוא נתונים</button>
-      <button type="button" id="import-btn" class="btn">ייבוא נתונים</button>
-      <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="קובץ נתונים לייבוא">
+      <button type="button" id="excel-btn" class="btn">ייצוא לאקסל</button>
+      <button type="button" id="export-btn" class="btn">גיבוי</button>
+      <button type="button" id="import-btn" class="btn">שחזור מגיבוי</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="קובץ גיבוי לשחזור">
       <span id="data-msg" class="muted" role="status"></span>
     </div>
   </header>
@@ -331,6 +332,7 @@
   <script src="js/notify.js"></script>
   <script src="js/data.js"></script>
   <script src="js/search.js"></script>
+  <script src="js/excel.js"></script>
   <script src="js/syllabus.js"></script>
   <script src="js/suggest.js"></script>
   <script src="js/achievements.js"></script>

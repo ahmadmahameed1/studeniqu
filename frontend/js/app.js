@@ -950,14 +950,24 @@
     dataMsg(tr('נטענו נתוני דוגמה.'));
   });
 
-  $('export-btn').addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify(Data.toExport(state), null, 2)], { type: 'application/json' });
-    var a = el('a', { href: URL.createObjectURL(blob), download: 'studeniqu-' + today() + '.json' });
+  function download(content, type, name) {
+    var a = el('a', { href: URL.createObjectURL(new Blob([content], { type: type })), download: name });
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    dataMsg(tr('הנתונים יוצאו לקובץ.'));
+  }
+
+  $('excel-btn').addEventListener('click', function () {
+    var Excel = window.Studeniqu.excel;
+    if (!state.tasks.length) { dataMsg(tr('אין עדיין משימות לייצוא.')); return; }
+    download(Excel.workbook(state), Excel.TYPE, 'studeniqu-' + today() + '.xlsx');
+    dataMsg(tr('קובץ האקסל ירד למחשב.'));
+  });
+
+  $('export-btn').addEventListener('click', function () {
+    download(JSON.stringify(Data.toExport(state), null, 2), 'application/json', 'studeniqu-backup-' + today() + '.json');
+    dataMsg(tr('קובץ הגיבוי ירד למחשב. אפשר לטעון אותו ב"שחזור מגיבוי".'));
   });
 
   $('import-btn').addEventListener('click', function () { $('import-file').click(); });
@@ -970,11 +980,11 @@
     reader.onload = function () {
       try {
         var next = Data.parseImport(JSON.parse(reader.result));
-        if (state.tasks.length && !confirm(tr('הייבוא יחליף את הנתונים הקיימים ({n} משימות בקובץ). להמשיך?', { n: next.tasks.length }))) return;
+        if (state.tasks.length && !confirm(tr('השחזור יחליף את הנתונים הקיימים ({n} משימות בקובץ). להמשיך?', { n: next.tasks.length }))) return;
         replaceState(next);
-        dataMsg(tr('יובאו {n} משימות.', { n: next.tasks.length }));
+        dataMsg(tr('שוחזרו {n} משימות.', { n: next.tasks.length }));
       } catch (err) {
-        dataMsg(tr('הייבוא נכשל: {why}', { why: err instanceof SyntaxError ? tr('הקובץ אינו JSON תקין.') : err.message }));
+        dataMsg(tr('השחזור נכשל: {why}', { why: err instanceof SyntaxError ? tr('הקובץ אינו JSON תקין.') : err.message }));
       }
     };
     reader.readAsText(file);
