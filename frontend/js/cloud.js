@@ -77,11 +77,15 @@
     return auth().signOut().then(function () { return null; });
   }
 
-  /* Short-lived JWT for the API; reused until a minute before it expires. */
+  /* Short-lived JWT for the API; reused until a minute before it expires.
+     Asks Neon Auth directly: the client's token() is answered from its session cache with
+     {session, user} and no token, so every API call failed right after sign-in. */
   function getToken() {
     if (token && Date.now() < tokenExp - 60000) return Promise.resolve(token);
-    return auth().token().then(function (res) {
-      var data = unwrap(res);
+    return root.fetch(S.config.authUrl + '/token', { credentials: 'include' }).then(function (r) {
+      if (!r.ok) throw new Error('token ' + r.status);
+      return r.json();
+    }).then(function (data) {
       if (!data || !data.token) throw new Error('no token');
       token = data.token;
       tokenExp = tokenExpiry(token);
