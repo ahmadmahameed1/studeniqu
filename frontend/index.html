@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>STUDENIQU</title>
+  <meta name="theme-color" content="#FF8A4C">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -46,6 +50,20 @@
   </section>
 
   <main id="app-view" hidden>
+    <section class="motivation" aria-labelledby="motivation-title">
+      <div class="motivation-text">
+        <p class="motivation-eyebrow" id="motivation-title">המשפט של היום</p>
+        <blockquote id="motivation-quote" class="motivation-quote"></blockquote>
+        <p id="motivation-line" class="motivation-line"></p>
+      </div>
+      <div class="motivation-progress">
+        <div class="ring" id="motivation-ring" role="img" aria-labelledby="motivation-count">
+          <span class="ring-num" id="motivation-percent">0%</span>
+        </div>
+        <span class="ring-label" id="motivation-count">0 מתוך 0 משימות הושלמו</span>
+      </div>
+    </section>
+
     <section class="summary" aria-label="סיכום">
       <div class="stat"><span class="stat-num" id="stat-today">0</span><span class="stat-label">משימות להיום</span></div>
       <div class="stat warn"><span class="stat-num" id="stat-overdue">0</span><span class="stat-label">משימות באיחור</span></div>
@@ -128,6 +146,10 @@
           <label class="inline"><input type="radio" name="mode" value="week" checked> תוכנית שבועית</label>
           <button type="button" id="propose-btn" class="btn primary">הצע תוכנית</button>
         </div>
+        <p class="voice-hint">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+          אפשר לשנות את התוכנית גם בדיבור: לחצו "הצע תוכנית", ואז על "דיבור" בצ׳אט שנפתח.
+        </p>
 
         <div id="draft" hidden>
           <h3>הצעה לאישור <span class="badge">טיוטה, לא נשמרה</span></h3>
@@ -138,8 +160,22 @@
             <div id="chat-log" class="chat-log" aria-live="polite"></div>
             <form id="chat-form" class="chat-form" autocomplete="off">
               <input id="chat-input" placeholder='לדוגמה: "בלי יום שישי"' aria-label="בקשת שינוי">
+              <button type="button" id="voice-btn" class="btn voice-btn" aria-pressed="false" hidden>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+                <span id="voice-label">דיבור</span>
+              </button>
               <button type="submit" class="btn">שליחה</button>
             </form>
+            <p id="voice-status" class="voice-status muted" role="status" hidden></p>
+            <div id="voice-confirm" class="note info voice-confirm" hidden>
+              <div>שמעתי: <strong id="voice-heard"></strong></div>
+              <div class="muted">זה מה שביקשת? אפשר לתקן את הטקסט בתיבה לפני השליחה.</div>
+              <div class="form-actions">
+                <button type="button" id="voice-send" class="btn primary">כן, לשלוח לצ׳אט</button>
+                <button type="button" id="voice-retry" class="btn">לדבר שוב</button>
+                <button type="button" id="voice-cancel" class="btn">ביטול</button>
+              </div>
+            </div>
           </div>
 
           <div class="form-actions">
@@ -165,6 +201,8 @@
   <script src="js/config.js"></script>
   <script src="js/planner.js"></script>
   <script src="js/chat.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/motivation.js"></script>
   <script src="js/data.js"></script>
   <script src="data/sample-data.js"></script>
   <script src="js/charts.js"></script>

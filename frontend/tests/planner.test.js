@@ -230,6 +230,28 @@
     eq(C.authMessage(null), 'הפעולה נכשלה. נסו שוב.');
   });
 
+  test('cloud: validation and unknown sign-up errors say why', function () {
+    var C = window.Studeniqu.cloud;
+    eq(C.authMessage({ code: 'VALIDATION_ERROR', message: '[body.email] Invalid email address' }), 'כתובת האימייל אינה תקינה.');
+    ok(/סיסמה/.test(C.authMessage({ code: 'VALIDATION_ERROR', message: '[body.password] Too small' })));
+    ok(/השם, האימייל והסיסמה/.test(C.authMessage({ error: { code: 'VALIDATION_ERROR', message: '[body.name] Invalid input' } })));
+    ok(/דליפות/.test(C.authMessage({ code: 'PASSWORD_COMPROMISED' })));
+    eq(C.authMessage({ code: 'SOMETHING_NEW', status: 400 }), 'הפעולה נכשלה (SOMETHING_NEW). נסו שוב.');
+    eq(C.authMessage({ message: 'Sign up is disabled' }), 'הפעולה נכשלה (Sign up is disabled). נסו שוב.');
+    eq(C.authMessage({ code: 'invalid_credentials' }), 'האימייל או הסיסמה שגויים.', 'Neon client lowercase code');
+    eq(C.authMessage({ code: 'user_already_exists' }), 'כבר קיים חשבון עם האימייל הזה. אפשר להתחבר.');
+    eq(C.authMessage({ code: 'weak_password' }), 'הסיסמה קצרה מדי (לפחות 8 תווים).');
+  });
+
+  test('cloud: load failures name the step that failed', function () {
+    var C = window.Studeniqu.cloud;
+    ok(/NO_TOKEN/.test(C.loadMessage({ code: 'NO_TOKEN', message: 'no token' })));
+    ok(/CORS/.test(C.loadMessage(new TypeError('Failed to fetch'))));
+    ok(/API 401/.test(C.loadMessage({ status: 401 })));
+    ok(/API 500/.test(C.loadMessage({ status: 500 })));
+    ok(/^לא הצלחנו לטעון/.test(C.loadMessage(null)));
+  });
+
   test('cloud: token expiry is read from the JWT', function () {
     var C = window.Studeniqu.cloud;
     var payload = btoa(JSON.stringify({ sub: 'u1', exp: 1800000000 })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -257,6 +279,8 @@
       function (e) { results.push({ name: name, ok: false, err: e.message }); })
       .then(function () { window.fetch = realFetch; });
   }
+
+  (window.STUDENIQU_EXTRA_TESTS || []).forEach(function (t) { test(t.name, t.fn); });
 
   cloudLoadsWithToken().then(function () {
     var failed = results.filter(function (r) { return !r.ok; }).length;

@@ -335,15 +335,92 @@
     if (!draft) return;
     var text = $('chat-input').value.trim();
     if (!text) return;
-    addMsg(text, 'user');
+    var spoken = voiceText !== null;
+    hideVoiceConfirm();
+    addMsg((spoken ? '(בדיבור) ' : '') + text, 'user');
     $('chat-input').value = '';
     var res = Chat.applyCommand(text, draft.options);
     addMsg(res.reply, 'bot');
-    if (res.ok) propose(res.options);
+    if (res.ok) {
+      propose(res.options);
+      addMsg('השינוי מוצג בהצעה למעלה ועדיין לא נשמר. כדי לשמור אותו לחצו "אישור ושמירה", או בקשו שינוי נוסף.', 'bot');
+      $('approve-btn').classList.add('attention');
+    }
   }
+
+  /* ---------- voice input (Web Speech API) ---------- */
+
+  var Voice = window.Studeniqu.voice;
+  var recognizer = null;
+  var voiceText = null;  // the last recognized text waiting for the student's confirmation, or null
+
+  function voiceStatus(text) {
+    $('voice-status').textContent = text;
+    $('voice-status').hidden = !text;
+  }
+
+  function hideVoiceConfirm() {
+    voiceText = null;
+    $('voice-confirm').hidden = true;
+  }
+
+  function resetVoice() {
+    if (recognizer) recognizer.stop();
+    hideVoiceConfirm();
+    voiceStatus('');
+  }
+
+  function setupVoice() {
+    if (!Voice.isSupported(window)) {
+      voiceStatus('לבקשות בדיבור פתחו את האתר ב-Chrome או ב-Edge. בדפדפן הזה אפשר להקליד.');
+      return;
+    }
+    $('voice-btn').hidden = false;
+    recognizer = Voice.createRecognizer(window, {
+      onState: function (s) {
+        var on = s === 'listening';
+        $('voice-btn').setAttribute('aria-pressed', on ? 'true' : 'false');
+        $('voice-label').textContent = on ? 'עצירה' : 'דיבור';
+        if (on) voiceStatus('מקשיב… דברו בעברית, למשל "בלי יום שישי".');
+      },
+      onInterim: function (text) { voiceStatus(text ? 'שומע: ' + text : ''); },
+      onFinal: function (text) {
+        voiceStatus('');
+        voiceText = text;
+        $('chat-input').value = text;
+        $('voice-heard').textContent = '"' + text + '"';
+        $('voice-confirm').hidden = false;
+        $('voice-send').focus();
+      },
+      onError: function (msg) { voiceStatus(msg); }
+    });
+  }
+
+  $('voice-btn').addEventListener('click', function () {
+    if (!recognizer || !draft) return;
+    if (recognizer.listening()) { recognizer.stop(); return; }
+    hideVoiceConfirm();
+    recognizer.start();
+  });
+  $('voice-send').addEventListener('click', function () {
+    if (typeof $('chat-form').requestSubmit === 'function') $('chat-form').requestSubmit();
+    else onChat({ preventDefault: function () {} });
+  });
+  $('voice-retry').addEventListener('click', function () {
+    hideVoiceConfirm();
+    $('chat-input').value = '';
+    if (recognizer) recognizer.start();
+  });
+  $('voice-cancel').addEventListener('click', function () {
+    hideVoiceConfirm();
+    $('chat-input').value = '';
+    voiceStatus('הבקשה בוטלה. התוכנית לא השתנתה.');
+  });
 
   function approve() {
     if (!draft) return;
+    resetVoice();
+    $('approve-btn').classList.remove('attention');
     state.approvedPlan = Object.assign({}, draft.plan, { approvedAt: new Date().toISOString() });
     draft = null;
     $('draft').hidden = true;
@@ -352,6 +429,8 @@
   }
 
   function reject() {
+    resetVoice();
+    $('approve-btn').classList.remove('attention');
     draft = null;
     $('draft').hidden = true;
   }
@@ -381,6 +460,19 @@
     $('stat-today').textContent = open.filter(function (t) { return t.due === t0; }).length;
     $('stat-overdue').textContent = open.filter(function (t) { return P.isOverdue(t, t0); }).length;
     $('stat-hours').textContent = state.approvedPlan ? state.approvedPlan.totalPlanned : 0;
+    renderMotivation(t0);
+  }
+
+  /* Motivation card: today's quote and how many tasks are done. */
+  function renderMotivation(t0) {
+    var M = window.Studeniqu.motivation;
+    var p = M.progress(state.tasks);
+    $('motivation-quote').textContent = M.quoteFor(t0);
+    $('motivation-line').textContent = p.line;
+    $('motivation-percent').textContent = p.percent + '%';
+    $('motivation-count').textContent = p.done + ' מתוך ' + p.total + ' משימות הושלמו';
+    $('motivation-ring').style.setProperty('--pct', p.percent);
+    $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
 
   /* Experimental charts: shown/hidden and table view are per-browser preferences. */
@@ -613,10 +705,11 @@
         clearLocalAfterSave = true;
         save();
       }
-    }, function () {
+    }, function (err) {
       user = null;
       show('auth');
-      authError('לא הצלחנו לטעון את הנתונים מהשרת. נסו שוב.');
+      authError(Cloud.loadMessage(err));
+      if (window.console) console.warn('STUDENIQU load failed:', err && (err.code || err.status || err.message));
     });
   }
 
@@ -672,5 +765,6 @@
     });
   }
 
+  setupVoice();
   start();
 })();
