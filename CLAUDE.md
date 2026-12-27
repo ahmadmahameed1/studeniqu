@@ -28,7 +28,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `docs/SPEC.md`: product spec (1 Nov 2026, Hebrew, RTL), the source of truth for scope and decisions.
 - `docs/PLAN.md`: implementation plan for the current version.
 - `frontend/index.html`, `css/style.css`: UI (Hebrew, RTL, light and dark). Warm palette tokens in `:root` (orange `#FF8A4C`, peach, coral, sun, teal, lilac); text on light surfaces uses the darker `--*-ink` tokens to keep 4.5:1 contrast, and buttons on bright fills use dark text (`--primary-text`). Fonts: Rubik (headings) and Assistant (body) from Google Fonts.
-- `frontend/js/planner.js`: pure planning functions (`buildPlan`, `missedSessions`, date helpers). No DOM access.
+- `frontend/js/planner.js`: pure planning functions (`buildPlan`, `missedSessions`, `weeklyHours`, date helpers). No DOM access.
 - `frontend/js/chat.js`: pure Hebrew command parser (`applyCommand`) that returns new plan options. No DOM access.
 - `frontend/js/voice.js` (experimental Voice Agent): Web Speech API wrapper (`createRecognizer`, `he-IL`) and pure `normalizeSpeech`, which turns spoken Hebrew number words into digits before "שעה/שעות" so `chat.js` understands them. No DOM access. `app.js` shows the recognized text and sends it to the chat only after the student confirms; the plan is still saved only on "אישור ושמירה". Works in Chrome and Edge (audio is processed by the browser vendor's speech service); other browsers fall back to typing.
 - `frontend/js/motivation.js`: pure `quoteFor(date)` (one Hebrew quote per calendar day, cycling through `QUOTES`) and `progress(tasks)` for the dashboard motivation card; `app.js` renders it in `renderMotivation`. Tested in `tests/motivation.test.js`.
