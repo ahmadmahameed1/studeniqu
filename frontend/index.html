@@ -78,6 +78,12 @@
       <div class="stat"><span class="stat-num" id="stat-hours">0</span><span class="stat-label">שעות בתוכנית המאושרת</span></div>
     </section>
 
+    <section class="card today-card" aria-labelledby="today-title">
+      <h2 id="today-title">מה לומדים היום</h2>
+      <p id="today-text" class="muted"></p>
+      <ul id="today-list" class="today-list"></ul>
+    </section>
+
     <section class="card charts-card" aria-labelledby="charts-title">
       <div class="charts-head">
         <h2 id="charts-title">גרפים <span class="badge experimental">ניסיוני</span></h2>
@@ -138,6 +144,9 @@
         </form>
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="שם משימה או קורס">
+        </label>
+        <label class="task-sort">מיון לפי
+          <select id="task-sort"></select>
         </label>
         <fieldset class="status-filter">
           <legend>סינון לפי סטטוס</legend>

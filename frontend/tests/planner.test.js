@@ -333,6 +333,41 @@
     eq(S.resultText(0, 5), 'מוצגות 0 מתוך 5 משימות');
   });
 
+  var SORT_TASKS = [
+    task('b', '2026-11-25', 1, { title: 'בוחן', course: 'פיזיקה' }),
+    task('a', '2026-11-20', 2, { title: 'אנליזה', course: 'מתמטיקה', status: 'doing' }), // overdue
+    task('d', '2026-11-19', 9, { title: 'דוח', course: 'אנגלית', status: 'done' }),
+    task('c', '', 5, { title: 'גיליון', course: '' }),
+    task('e', '2026-11-23', 3, { title: 'הגשה', course: 'מתמטיקה' })
+  ];
+  function ids(list) { return list.map(function (t) { return t.id; }); }
+
+  test('sort: "smart" keeps the original order (overdue first, then due date, done last)', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'smart', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'unknown', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: by due date, tasks without a date after the dated ones', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'due', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: by course (Hebrew order, no course last) and by title', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'course', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'title', TODAY)), ['a', 'b', 'c', 'e', 'd']);
+  });
+
+  test('sort: by hours left, most first; uses the given hours function', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'hours', TODAY)), ['c', 'e', 'a', 'b', 'd']);
+    var half = task('f', '2026-11-24', 8, { subtasks: [{ title: 'x', done: true }, { title: 'y', done: false }] });
+    eq(ids(S.sortTasks(SORT_TASKS.concat([half]), 'hours', TODAY, P.remainingHours)), ['c', 'f', 'e', 'a', 'b', 'd']);
+  });
+
+  test('sort: returns a copy and leaves the input unchanged', function () {
+    var before = ids(SORT_TASKS);
+    S.sortTasks(SORT_TASKS, 'title', TODAY);
+    eq(ids(SORT_TASKS), before);
+  });
+
   var M = window.Studeniqu.metrics;
 
   test('metrics: duration in whole seconds, never negative', function () {
@@ -425,6 +460,39 @@
     eq(P.loadText(17, 12), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 12 שעות. יש מספיק שעות פנויות.');
     eq(P.loadText(12, 12), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 12 שעות. יש מספיק שעות פנויות.');
     eq(P.loadText(10, 14.5), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 14.5 שעות. חסרות 4.5 שעות פנויות.');
+  });
+
+  var TODAY_PLAN = { days: [
+    { date: '2026-11-21', sessions: [{ taskId: 'x', title: 'x', course: '', hours: 2 }] },
+    { date: TODAY, sessions: [
+      { taskId: 'x', title: 'old name', course: '', hours: 2 },
+      { taskId: 'y', title: 'y', course: '', hours: 1.5 },
+      { taskId: 'x', title: 'old name', course: '', hours: 0.5 },
+      { taskId: 'gone', title: 'deleted', course: '', hours: 1 }
+    ] }
+  ] };
+  var TODAY_TASKS = [
+    task('x', TODAY, 5, { title: 'תרגיל 3', course: 'מבני נתונים' }),
+    task('y', TODAY, 2, { title: 'קריאה', status: 'done' })
+  ];
+
+  test('today: sessions of today, one entry per task, current title, deleted tasks skipped', function () {
+    eq(P.todaySessions(TODAY_PLAN, TODAY_TASKS, TODAY), [
+      { taskId: 'x', title: 'תרגיל 3', course: 'מבני נתונים', hours: 2.5, done: false },
+      { taskId: 'y', title: 'קריאה', course: '', hours: 1.5, done: true }
+    ]);
+    eq(P.todaySessions(TODAY_PLAN, TODAY_TASKS, '2026-11-23'), []);
+    eq(P.todaySessions(null, TODAY_TASKS, TODAY), []);
+  });
+
+  test('today: Hebrew line for no plan, nothing today, partly done and all done', function () {
+    eq(P.todayText(false, []), 'עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.');
+    eq(P.todayText(true, []), 'אין להיום מקטעי למידה בתוכנית המאושרת.');
+    var list = P.todaySessions(TODAY_PLAN, TODAY_TASKS, TODAY);
+    eq(P.todayText(true, list), 'היום מתוכננות 4 שעות ל-2 משימות. הושלמו 1 מתוך 2.');
+    eq(P.todayText(true, list.slice(0, 1)), 'היום מתוכננות 2.5 שעות למשימה אחת.');
+    eq(P.todayText(true, list.slice(1)), 'היום מתוכננות 1.5 שעות למשימה אחת. כל המשימות של היום הושלמו!');
+    eq(P.todayText(true, [{ hours: 1, done: false }]), 'היום מתוכננת שעה אחת למשימה אחת.');
   });
 
   test('cloud: Hebrew messages for sign-in errors', function () {

@@ -134,14 +134,15 @@
 
   function findTask(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
 
+  /* Tasks in the order chosen in "מיון לפי" (not saved). Done tasks always go last. */
   function sortedTasks() {
-    var t0 = today();
-    return state.tasks.slice().sort(function (a, b) {
-      var ad = a.status === 'done', bd = b.status === 'done';
-      if (ad !== bd) return ad ? 1 : -1;
-      var ao = P.isOverdue(a, t0), bo = P.isOverdue(b, t0);
-      if (ao !== bo) return ao ? -1 : 1;
-      return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours);
+  }
+
+  function renderSortOptions() {
+    var select = $('task-sort');
+    window.Studeniqu.search.SORT_OPTIONS.forEach(function (o) {
+      select.appendChild(el('option', { value: o.value, text: o.label }));
     });
   }
 
@@ -570,6 +571,20 @@
     renderDays($('approved-days'), plan);
   }
 
+  /* "מה לומדים היום": today's sessions from the approved plan, with each task's current status. */
+  function renderToday() {
+    var list = P.todaySessions(state.approvedPlan, state.tasks, today());
+    $('today-text').textContent = P.todayText(!!state.approvedPlan, list);
+    var ul = $('today-list');
+    ul.textContent = '';
+    list.forEach(function (s) {
+      ul.appendChild(el('li', { class: s.done ? 'done' : '' }, [
+        el('span', { class: 'today-title', text: s.title }),
+        el('span', { class: 'today-meta', text: (s.course ? s.course + ' · ' : '') + (s.hours === 1 ? 'שעה אחת' : s.hours + ' שעות') + (s.done ? ' · הושלם' : '') })
+      ]));
+    });
+  }
+
   function renderReplan() {
     var missed = P.missedSessions(state.approvedPlan, state.tasks, today());
     var banner = $('replan-banner');
@@ -627,6 +642,7 @@
     renderTasks();
     renderWeeklyTotal();
     renderApproved();
+    renderToday();
     renderReplan();
     renderCharts();
   }
@@ -635,6 +651,8 @@
 
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
+  renderSortOptions();
+  $('task-sort').addEventListener('change', renderTasks);
   $('task-search').addEventListener('input', renderTasks);
   $('propose-btn').addEventListener('click', function () {
     propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. אפשר לבקש שינוי כאן.\n' + Chat.HELP);
