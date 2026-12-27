@@ -18,6 +18,7 @@
     ' tasks: [{ id: "t1", title: "עבודה", course: "", due: "2099-01-01", estHours: 10, status: "todo", subtasks: [] }] }); };' +
     'C.saveState = function (s) { window.AI.saves++; window.AI.saved = s; return Promise.resolve({ ok: true }); };' +
     'C.readSyllabus = function (doc) { window.AI.calls.push(doc); return window.AI.next(); };' +
+    'C.suggestTask = function (task) { window.AI.calls.push(task.title); return window.AI.next(); };' +
     'C.planChat = function (text, options) { window.AI.calls.push({ text: text, options: options }); return window.AI.next(); };' +
     'C.sealNotes = C.addNote = C.deleteNote = never;' +
     '})();<\/script>';
@@ -188,6 +189,50 @@
         eq(win.AI.saves, 1);
         var t = win.AI.saved.tasks.filter(function (x) { return x.title === 'תרגיל 4'; })[0];
         eq([t.due, t.estHours, t.status], ['2098-01-05', 3, 'todo']);
+      });
+    });
+
+    var suggestBtn = function () { return win.document.querySelector('[data-focus="suggest-t1"]'); };
+    var reply = { estHours: 4, subtasks: ['קריאה', 'כתיבה'], reason: 'לפי עבודה קצרה.' };
+
+    test('suggest: the suggestion is a draft, and cancel saves nothing', function () {
+      win.AI.next = function () { return Promise.resolve(reply); };
+      var saves = win.AI.saves;
+      suggestBtn().focus();
+      suggestBtn().click();
+      ok(/מכין הצעה/.test($('task-list').textContent), 'shows that it is working');
+      return tick().then(function () {
+        eq(win.document.activeElement.id, 'sug-title');
+        ok(!$('sug-use-hours').checked, 'the student already wrote 10 hours');
+        ok(/עכשיו: 10/.test($('task-list').textContent));
+        eq(window.StudeniquA11y.audit(win.document), []);
+        $('sug-cancel').click();
+        ok(!$('sug-title'));
+        eq(win.document.activeElement, suggestBtn());
+        eq(win.AI.saves, saves);
+      });
+    });
+
+    test('suggest: a failure is explained and the task stays as it was', function () {
+      win.AI.next = function () { return Promise.reject(Object.assign(new Error('x'), { status: 429 })); };
+      suggestBtn().click();
+      return tick().then(function () {
+        ok(/ידנית/.test($('task-list').textContent));
+        ok(/10 שעות/.test($('task-list').textContent));
+      });
+    });
+
+    test('suggest: approving adds only what is selected, and saves it', function () {
+      win.AI.next = function () { return Promise.resolve(reply); };
+      suggestBtn().click();
+      return tick().then(function () {
+        $('task-list').querySelectorAll('.sug .subtasks input')[1].click();
+        $('sug-approve').click();
+        ok(/10 שעות/.test($('task-list').textContent), 'hours kept');
+        ok(/0\/1 תתי-משימות/.test($('task-list').textContent), $('task-list').textContent);
+        return waitFor(function () { return win.AI.saved && win.AI.saved.tasks.some(function (x) { return x.subtasks.length; }); });
+      }).then(function () {
+        eq(win.AI.saved.tasks.filter(function (x) { return x.id === 't1'; })[0].subtasks, [{ title: 'קריאה', done: false }]);
       });
     });
 
