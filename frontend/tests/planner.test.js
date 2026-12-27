@@ -112,6 +112,33 @@
     eq(P.missedSessions(plan, tasks, TODAY), []);
   });
 
+  test('planner: a limit on one day only affects that day', function () {
+    var tasks = [{ id: 'a', title: 'א', due: '2026-12-31', estHours: 10, status: 'todo', subtasks: [] }];
+    var av = { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 };
+    var plan = P.buildPlan(tasks, av, { dayLimits: { 2: 1 }, extraHours: { 2: 2 } }, '2026-12-27');
+    eq(plan.days.slice(0, 4).map(function (d) { return d.capacity; }), [3, 3, 1, 3]);
+    eq(P.buildPlan(tasks, av, { dayLimits: { 0: 0 } }, '2026-12-27').days[0].capacity, 0);
+  });
+
+  test('planner: priority tasks come first, but never after their due date', function () {
+    var tasks = [
+      { id: 'a', title: 'א', due: '2026-12-28', estHours: 2, status: 'todo', subtasks: [] },
+      { id: 'b', title: 'ב', due: '2026-12-29', estHours: 2, status: 'todo', subtasks: [] }
+    ];
+    var av = { 0: 2, 1: 2, 2: 2, 3: 0, 4: 0, 5: 0, 6: 0 };
+    var order = function (o) {
+      return P.buildPlan(tasks, av, o, '2026-12-27').days.slice(0, 2).map(function (d) { return d.sessions[0].taskId; });
+    };
+    eq(order({}), ['a', 'b']);
+    eq(order({ priorityTasks: ['b'] }), ['b', 'a']);
+  });
+
+  test('planner: skipped tasks are left out and listed', function () {
+    var tasks = [{ id: 'a', title: 'א', due: '2026-12-28', estHours: 2, status: 'todo', subtasks: [] }];
+    var plan = P.buildPlan(tasks, { 0: 3 }, { skippedTasks: ['a'] }, '2026-12-27');
+    eq(plan.totalPlanned, 0); eq(plan.skipped, [{ taskId: 'a', title: 'א' }]); eq(plan.shortfall, []);
+  });
+
   test('chat: exclude a day', function () {
     var r = C.applyCommand('בלי יום שישי', P.defaultOptions());
     ok(r.ok); eq(r.options.excludedDays, [5]);
@@ -151,7 +178,7 @@
   test('chat: mode and reset', function () {
     eq(C.applyCommand('תוכנית יומית', P.defaultOptions()).options.mode, 'day');
     var r = C.applyCommand('התחל מחדש', { mode: 'day', excludedDays: [1], maxPerDay: 2, extraHours: { 3: 1 } });
-    eq(r.options, { mode: 'day', excludedDays: [], maxPerDay: null, extraHours: {} });
+    eq(r.options, Object.assign(P.defaultOptions(), { mode: 'day' }));
   });
 
   test('chat: unknown text is not applied', function () {
@@ -270,6 +297,77 @@
     eq(SEARCH_TASKS.length, 3);
   });
 
+  var STATUS_TASKS = [
+    task('a', '2026-11-20', 1, { title: 'באיחור', status: 'todo' }),
+    task('b', '2026-11-25', 1, { title: 'לביצוע', status: 'todo' }),
+    task('c', '2026-11-21', 1, { title: 'בתהליך באיחור', status: 'doing' }),
+    task('d', '2026-11-19', 1, { title: 'הושלם', status: 'done' })
+  ];
+
+  test('status filter: "all" (and an unknown value) returns every task', function () {
+    eq(S.filterByStatus(STATUS_TASKS, 'all', TODAY).length, 4);
+    eq(S.filterByStatus(STATUS_TASKS, 'xyz', TODAY).length, 4);
+  });
+
+  test('status filter: todo / doing / done match the task status', function () {
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'todo', TODAY)), ['באיחור', 'לביצוע']);
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'doing', TODAY)), ['בתהליך באיחור']);
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'done', TODAY)), ['הושלם']);
+  });
+
+  test('status filter: overdue = open task past its due date (done tasks are never overdue)', function () {
+    eq(titles(S.filterByStatus(STATUS_TASKS, 'overdue', TODAY)), ['באיחור', 'בתהליך באיחור']);
+  });
+
+  test('status filter: counts per filter, combined with search', function () {
+    eq(S.statusCounts(STATUS_TASKS, TODAY), { all: 4, todo: 2, doing: 1, done: 1, overdue: 2 });
+    eq(S.statusCounts(S.filterTasks(STATUS_TASKS, 'באיחור'), TODAY), { all: 2, todo: 1, doing: 1, done: 0, overdue: 2 });
+    eq(S.statusCounts([], TODAY), { all: 0, todo: 0, doing: 0, done: 0, overdue: 0 });
+  });
+
+  test('status filter: result text in Hebrew', function () {
+    eq(S.resultText(0, 0), '');
+    eq(S.resultText(1, 1), 'מוצגת משימה אחת');
+    eq(S.resultText(5, 5), 'מוצגות כל 5 המשימות');
+    eq(S.resultText(2, 5), 'מוצגות 2 מתוך 5 משימות');
+    eq(S.resultText(0, 5), 'מוצגות 0 מתוך 5 משימות');
+  });
+
+  var SORT_TASKS = [
+    task('b', '2026-11-25', 1, { title: 'בוחן', course: 'פיזיקה' }),
+    task('a', '2026-11-20', 2, { title: 'אנליזה', course: 'מתמטיקה', status: 'doing' }), // overdue
+    task('d', '2026-11-19', 9, { title: 'דוח', course: 'אנגלית', status: 'done' }),
+    task('c', '', 5, { title: 'גיליון', course: '' }),
+    task('e', '2026-11-23', 3, { title: 'הגשה', course: 'מתמטיקה' })
+  ];
+  function ids(list) { return list.map(function (t) { return t.id; }); }
+
+  test('sort: "smart" keeps the original order (overdue first, then due date, done last)', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'smart', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'unknown', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: by due date, tasks without a date after the dated ones', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'due', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: by course (Hebrew order, no course last) and by title', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'course', TODAY)), ['a', 'e', 'b', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'title', TODAY)), ['a', 'b', 'c', 'e', 'd']);
+  });
+
+  test('sort: by hours left, most first; uses the given hours function', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'hours', TODAY)), ['c', 'e', 'a', 'b', 'd']);
+    var half = task('f', '2026-11-24', 8, { subtasks: [{ title: 'x', done: true }, { title: 'y', done: false }] });
+    eq(ids(S.sortTasks(SORT_TASKS.concat([half]), 'hours', TODAY, P.remainingHours)), ['c', 'f', 'e', 'a', 'b', 'd']);
+  });
+
+  test('sort: returns a copy and leaves the input unchanged', function () {
+    var before = ids(SORT_TASKS);
+    S.sortTasks(SORT_TASKS, 'title', TODAY);
+    eq(ids(SORT_TASKS), before);
+  });
+
   var M = window.Studeniqu.metrics;
 
   test('metrics: duration in whole seconds, never negative', function () {
@@ -328,6 +426,73 @@
       { approvedAt: 'x', mode: 'day', seconds: 70, changes: 1 },
       { approvedAt: '', mode: 'week', seconds: 30, changes: 0 }
     ]);
+  });
+
+  test('weekly hours: sums all seven days', function () {
+    eq(P.weeklyHours(AVAIL), 17);
+    eq(P.weeklyHours({ 0: 1.5, 1: 2.25, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }), 3.75);
+  });
+
+  test('weekly hours: missing, negative or invalid values count as zero', function () {
+    eq(P.weeklyHours({}), 0);
+    eq(P.weeklyHours(null), 0);
+    eq(P.weeklyHours({ 0: 2, 1: -3, 2: 'abc', 6: '4' }), 6);
+  });
+
+  test('week load: work left on open tasks due in the next 7 days, overdue included', function () {
+    var tasks = [
+      task('late', '2026-11-20', 2),                          // overdue: counted
+      task('today', TODAY, 3),                                // today: counted
+      task('day7', '2026-11-28', 1.5),                        // today + 6: counted
+      task('day8', '2026-11-29', 4),                          // today + 7: not counted
+      task('done', TODAY, 5, { status: 'done' }),             // done: not counted
+      task('nodue', '', 2),                                   // no due date: not counted
+      task('noest', TODAY, 0),                                // no estimate: not counted
+      task('half', TODAY, 4, { subtasks: [{ title: 'a', done: true }, { title: 'b', done: false }] }) // half left: 2
+    ];
+    eq(P.weekLoad(tasks, TODAY), 8.5);
+    eq(P.weekLoad([], TODAY), 0);
+    eq(P.weekLoad(null, TODAY), 0);
+  });
+
+  test('week load: Hebrew line says whether the free hours are enough', function () {
+    eq(P.loadText(17, 0), '');
+    eq(P.loadText(17, 12), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 12 שעות. יש מספיק שעות פנויות.');
+    eq(P.loadText(12, 12), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 12 שעות. יש מספיק שעות פנויות.');
+    eq(P.loadText(10, 14.5), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 14.5 שעות. חסרות 4.5 שעות פנויות.');
+  });
+
+  var TODAY_PLAN = { days: [
+    { date: '2026-11-21', sessions: [{ taskId: 'x', title: 'x', course: '', hours: 2 }] },
+    { date: TODAY, sessions: [
+      { taskId: 'x', title: 'old name', course: '', hours: 2 },
+      { taskId: 'y', title: 'y', course: '', hours: 1.5 },
+      { taskId: 'x', title: 'old name', course: '', hours: 0.5 },
+      { taskId: 'gone', title: 'deleted', course: '', hours: 1 }
+    ] }
+  ] };
+  var TODAY_TASKS = [
+    task('x', TODAY, 5, { title: 'תרגיל 3', course: 'מבני נתונים' }),
+    task('y', TODAY, 2, { title: 'קריאה', status: 'done' })
+  ];
+
+  test('today: sessions of today, one entry per task, current title, deleted tasks skipped', function () {
+    eq(P.todaySessions(TODAY_PLAN, TODAY_TASKS, TODAY), [
+      { taskId: 'x', title: 'תרגיל 3', course: 'מבני נתונים', hours: 2.5, done: false },
+      { taskId: 'y', title: 'קריאה', course: '', hours: 1.5, done: true }
+    ]);
+    eq(P.todaySessions(TODAY_PLAN, TODAY_TASKS, '2026-11-23'), []);
+    eq(P.todaySessions(null, TODAY_TASKS, TODAY), []);
+  });
+
+  test('today: Hebrew line for no plan, nothing today, partly done and all done', function () {
+    eq(P.todayText(false, []), 'עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.');
+    eq(P.todayText(true, []), 'אין להיום מקטעי למידה בתוכנית המאושרת.');
+    var list = P.todaySessions(TODAY_PLAN, TODAY_TASKS, TODAY);
+    eq(P.todayText(true, list), 'היום מתוכננות 4 שעות ל-2 משימות. הושלמו 1 מתוך 2.');
+    eq(P.todayText(true, list.slice(0, 1)), 'היום מתוכננות 2.5 שעות למשימה אחת.');
+    eq(P.todayText(true, list.slice(1)), 'היום מתוכננות 1.5 שעות למשימה אחת. כל המשימות של היום הושלמו!');
+    eq(P.todayText(true, [{ hours: 1, done: false }]), 'היום מתוכננת שעה אחת למשימה אחת.');
   });
 
   test('cloud: Hebrew messages for sign-in errors', function () {

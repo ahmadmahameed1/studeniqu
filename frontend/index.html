@@ -78,6 +78,12 @@
       <div class="stat"><span class="stat-num" id="stat-hours">0</span><span class="stat-label">שעות בתוכנית המאושרת</span></div>
     </section>
 
+    <section class="card today-card" aria-labelledby="today-title">
+      <h2 id="today-title">מה לומדים היום</h2>
+      <p id="today-text" class="muted"></p>
+      <ul id="today-list" class="today-list"></ul>
+    </section>
+
     <section class="card charts-card" aria-labelledby="charts-title">
       <div class="charts-head">
         <h2 id="charts-title">גרפים <span class="badge experimental">ניסיוני</span></h2>
@@ -139,9 +145,17 @@
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="שם משימה או קורס">
         </label>
+        <label class="task-sort">מיון לפי
+          <select id="task-sort"></select>
+        </label>
+        <fieldset class="status-filter">
+          <legend>סינון לפי סטטוס</legend>
+          <div id="status-filter" class="status-filter-options"></div>
+        </fieldset>
+        <p id="task-result-count" class="muted result-count" role="status"></p>
         <ul id="task-list" class="task-list"></ul>
         <p id="task-empty" class="muted">עדיין אין משימות.</p>
-        <p id="task-no-results" class="muted" hidden>לא נמצאו משימות שמתאימות לחיפוש.</p>
+        <p id="task-no-results" class="muted" hidden>לא נמצאו משימות שמתאימות לחיפוש או לסינון.</p>
       </section>
 
       <!-- Planner -->
@@ -151,6 +165,8 @@
         <details class="availability">
           <summary>זמינות קבועה (שעות פנויות ללמידה בכל יום)</summary>
           <div id="availability" class="avail-grid"></div>
+          <p class="muted avail-total" role="status">סה״כ שעות פנויות בשבוע: <strong id="avail-total">0</strong></p>
+          <p id="week-load" class="week-load" role="status"></p>
         </details>
 
         <div class="plan-controls">
@@ -182,6 +198,7 @@
               </button>
               <button type="submit" class="btn">שליחה</button>
             </form>
+            <p id="ai-note" class="muted small" hidden>אפשר לכתוב בחופשיות, למשל "עמוס לי השבוע, אפשר להוריד עומס ביום שלישי?". הבקשה, המשימות והזמינות נשלחות למודל AI חיצוני, בלי השם והאימייל שלך.</p>
             <p id="voice-status" class="voice-status muted" role="status" hidden></p>
             <div id="voice-confirm" class="note info voice-confirm" hidden>
               <div>שמעתי: <strong id="voice-heard"></strong></div>
@@ -210,7 +227,7 @@
   </main>
 
   <footer class="footer muted">
-    הנתונים נשמרים בחשבון שלך במסד הנתונים (Neon). סוכן התכנון בגרסה זו הוא אלגוריתם מקומי (ראו docs/PLAN.md).
+    הנתונים נשמרים בחשבון שלך במסד הנתונים (Neon). את התוכנית בונה אלגוריתם לפי המועדים והזמינות. בקשות שינוי מובנות בעזרת מודל AI כשהוא זמין, ואחרת בזיהוי פקודות (ראו docs/PLAN.md).
   </footer>
 
   <script src="js/vendor/neon-auth.js"></script>

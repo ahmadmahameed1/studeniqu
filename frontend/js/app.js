@@ -15,6 +15,7 @@
   var M = window.Studeniqu.metrics;
   var draft = null;          // {plan, options, startedAt, changes}
   var editingId = null;
+  var statusFilter = 'all'; // task list status filter; not saved
 
   /* ---------- storage: the user's account in the database ---------- */
 
@@ -133,14 +134,15 @@
 
   function findTask(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
 
+  /* Tasks in the order chosen in "מיון לפי" (not saved). Done tasks always go last. */
   function sortedTasks() {
-    var t0 = today();
-    return state.tasks.slice().sort(function (a, b) {
-      var ad = a.status === 'done', bd = b.status === 'done';
-      if (ad !== bd) return ad ? 1 : -1;
-      var ao = P.isOverdue(a, t0), bo = P.isOverdue(b, t0);
-      if (ao !== bo) return ao ? -1 : 1;
-      return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours);
+  }
+
+  function renderSortOptions() {
+    var select = $('task-sort');
+    window.Studeniqu.search.SORT_OPTIONS.forEach(function (o) {
+      select.appendChild(el('option', { value: o.value, text: o.label }));
     });
   }
 
@@ -263,11 +265,31 @@
     var list = $('task-list');
     var key = list.contains(document.activeElement) ? focusedKey() : null;
     list.textContent = '';
-    var shown = window.Studeniqu.search.filterTasks(sortedTasks(), $('task-search').value);
+    var S = window.Studeniqu.search;
+    var t0 = today();
+    var matching = S.filterTasks(sortedTasks(), $('task-search').value);
+    var shown = S.filterByStatus(matching, statusFilter, t0);
     shown.forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
     $('task-no-results').hidden = !(state.tasks.length > 0 && shown.length === 0);
+    $('task-result-count').textContent = S.resultText(shown.length, state.tasks.length);
+    renderStatusFilter(S.statusCounts(matching, t0));
     if (key) restoreFocus(key, 'tasks-title');
+  }
+
+  /* Status filter radios with live counts. The counts follow the search box; the choice is not saved. */
+  function renderStatusFilter(counts) {
+    var box = $('status-filter');
+    var hadFocus = box.contains(document.activeElement);
+    box.textContent = '';
+    window.Studeniqu.search.STATUS_FILTERS.forEach(function (f) {
+      var input = el('input', { type: 'radio', name: 'status-filter', value: f.value,
+        'data-focus': 'filter-' + f.value,
+        onchange: function () { statusFilter = f.value; renderTasks(); } });
+      input.checked = f.value === statusFilter;
+      box.appendChild(el('label', { class: 'inline chip-option' }, [input, document.createTextNode(' ' + f.label + ' (' + counts[f.value] + ')')]));
+    });
+    if (hadFocus) restoreFocus('filter-' + statusFilter, 'tasks-title');
   }
 
   /* ---------- availability ---------- */
@@ -280,9 +302,21 @@
         onchange: function (e) {
           var v = Math.min(24, Math.max(0, Number(e.target.value) || 0));
           state.availability[wd] = v; e.target.value = v; save();
+          renderWeeklyTotal();
         } });
       box.appendChild(el('label', null, [document.createTextNode(name), input]));
     });
+    renderWeeklyTotal();
+  }
+
+  /* Weekly free hours, and the work left on tasks due in the next 7 days compared with them. */
+  function renderWeeklyTotal() {
+    var free = P.weeklyHours(state.availability);
+    var load = P.weekLoad(state.tasks, today());
+    $('avail-total').textContent = free;
+    var box = $('week-load');
+    box.textContent = P.loadText(free, load);
+    box.classList.toggle('short', load > free);
   }
 
   /* ---------- plans ---------- */
@@ -334,7 +368,11 @@
       box.appendChild(el('div', { class: 'note info', text: 'משימות בלי משך משוער לא נכנסו לתוכנית: ' +
         plan.missingEstimate.map(function (m) { return m.title; }).join(', ') + '. הוסיפו משך בעריכה.' }));
     }
-    if (!plan.totalPlanned && !plan.shortfall.length && !plan.missingEstimate.length) {
+    if (plan.skipped.length) {
+      box.appendChild(el('div', { class: 'note info', text: 'משימות שלא נכללו לפי בקשתך: ' +
+        plan.skipped.map(function (s) { return s.title; }).join(', ') + '.' }));
+    }
+    if (!plan.totalPlanned && !plan.shortfall.length && !plan.missingEstimate.length && !plan.skipped.length) {
       box.appendChild(el('div', { class: 'note info', text: 'אין משימות פתוחות לתכנן, או שאין זמן פנוי בטווח.' }));
     }
   }
@@ -366,21 +404,56 @@
     renderDays($('draft-days'), plan);
     document.querySelector('input[name="mode"][value="' + opts.mode + '"]').checked = true;
     if (intro) {
+      aiPending = null; // a request about the previous proposal no longer matters
       $('chat-log').textContent = '';
       addMsg(intro, 'bot');
     }
   }
 
+  var aiOn = false;      // the server has an AI model configured
+  var aiPending = null;  // the "thinking" message while a request is running
+
   function onChat(e) {
     e.preventDefault();
-    if (!draft) return;
+    if (!draft || aiPending) return;
     var text = $('chat-input').value.trim();
     if (!text) return;
     var spoken = voiceText !== null;
     hideVoiceConfirm();
     addMsg((spoken ? '(בדיבור) ' : '') + text, 'user');
     $('chat-input').value = '';
-    var res = Chat.applyCommand(text, draft.options);
+    if (aiOn) askAi(text);
+    else showChange(Chat.applyCommand(text, draft.options));
+  }
+
+  /*
+   * Free text goes to the AI model. If it is unavailable or the daily limit is reached, the local command
+   * parser answers instead, so planning never depends on the model.
+   */
+  function askAi(text) {
+    var asked = draft;
+    var waiting = el('div', { class: 'msg bot', text: 'חושב על זה…' });
+    aiPending = waiting;
+    $('chat-log').appendChild(waiting);
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+    var finish = function (show) {
+      waiting.remove();
+      if (aiPending === waiting) aiPending = null;
+      if (draft === asked) show(); // ignore a late answer: the plan was approved, rejected or proposed again
+    };
+    Cloud.planChat(text, asked.options, state, today()).then(function (res) {
+      finish(function () { showChange(res); });
+    }, function (err) {
+      finish(function () {
+        addMsg(err && err.status === 429 ?
+          'הגעת למספר בקשות ה-AI להיום. אפשר להמשיך עם פקודות קצרות.' :
+          'סוכן ה-AI לא זמין כרגע. עניתי לפי זיהוי פקודות.', 'bot');
+        showChange(Chat.applyCommand(text, asked.options));
+      });
+    });
+  }
+
+  function showChange(res) {
     addMsg(res.reply, 'bot');
     if (res.ok) {
       propose(res.options); // focus stays in the chat input
@@ -498,6 +571,20 @@
     renderDays($('approved-days'), plan);
   }
 
+  /* "מה לומדים היום": today's sessions from the approved plan, with each task's current status. */
+  function renderToday() {
+    var list = P.todaySessions(state.approvedPlan, state.tasks, today());
+    $('today-text').textContent = P.todayText(!!state.approvedPlan, list);
+    var ul = $('today-list');
+    ul.textContent = '';
+    list.forEach(function (s) {
+      ul.appendChild(el('li', { class: s.done ? 'done' : '' }, [
+        el('span', { class: 'today-title', text: s.title }),
+        el('span', { class: 'today-meta', text: (s.course ? s.course + ' · ' : '') + (s.hours === 1 ? 'שעה אחת' : s.hours + ' שעות') + (s.done ? ' · הושלם' : '') })
+      ]));
+    });
+  }
+
   function renderReplan() {
     var missed = P.missedSessions(state.approvedPlan, state.tasks, today());
     var banner = $('replan-banner');
@@ -553,7 +640,9 @@
   function render() {
     renderSummary();
     renderTasks();
+    renderWeeklyTotal();
     renderApproved();
+    renderToday();
     renderReplan();
     renderCharts();
   }
@@ -562,9 +651,13 @@
 
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
+  renderSortOptions();
+  $('task-sort').addEventListener('change', renderTasks);
   $('task-search').addEventListener('input', renderTasks);
   $('propose-btn').addEventListener('click', function () {
-    propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. אפשר לבקש שינוי כאן.\n' + Chat.HELP);
+    propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. ' + (aiOn
+      ? 'אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".'
+      : 'אפשר לבקש שינוי כאן.\n' + Chat.HELP));
     moveFocus('draft-title');
   });
   $('replan-btn').addEventListener('click', function () {
@@ -776,6 +869,9 @@
         approvedPlan: remote.approvedPlan || null,
         planningSessions: remote.planningSessions || []
       } : emptyState();
+      aiOn = remote.aiPlanning === true;
+      aiPending = null;
+      $('ai-note').hidden = !aiOn;
       draft = null;
       $('draft').hidden = true;
       resetForm();

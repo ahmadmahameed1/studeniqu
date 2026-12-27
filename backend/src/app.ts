@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createAskModel, createPlanRoutes, createTake, limitsFrom } from './ai-plan.ts';
 import { createNotesRealtime, notesQuery } from './notes-live.ts';
 
 // Set per environment on Railway, and in .env.local for local work. Fail at start, not on the first request.
@@ -18,6 +19,8 @@ const issuer = new URL(process.env.NEON_AUTH_BASE_URL!).origin;
 // The Realtime secret seals live queries; never sent to the browser.
 const realtimeSecret = process.env.NEON_REALTIME_SECRET;
 const realtime = realtimeSecret ? createNotesRealtime(realtimeSecret) : null;
+// AI planning is on only when the Neon AI Gateway variables are set.
+const askModel = createAskModel(process.env);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Sites allowed to call the API from a browser: comma-separated ALLOWED_ORIGINS, or the local frontend.
@@ -128,7 +131,7 @@ app.use(
   })
 );
 
-app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-backend', realtime: Boolean(realtime) }));
+app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-backend', realtime: Boolean(realtime), ai: Boolean(askModel) }));
 
 // Railway checks this before it switches traffic to a new deployment: the database must answer too.
 app.get('/health', async (c) => {
@@ -155,8 +158,15 @@ const requireUser = async (c: any, next: () => Promise<void>) => {
   await next();
 };
 app.use('/state', requireUser);
+app.use('/plan/*', requireUser);
 app.use('/notes', requireUser);
 app.use('/notes/*', requireUser);
+
+// Free-text plan changes: POST /plan/chat. It returns a proposal and saves nothing but the usage count.
+app.route(
+  '/plan',
+  createPlanRoutes({ ask: askModel, take: createTake((sql, params) => pool.query(sql, params), limitsFrom(process.env)), validate: validateState })
+);
 
 // Seal the signed-in user's notes query. The client subscribes with it and renews it before it expires (60 s).
 app.post('/notes/live', async (c) => {
@@ -222,6 +232,7 @@ app.get('/state', async (c) => {
     availability: s ? s.availability : null,
     approvedPlan: s ? s.approved_plan : null,
     planningSessions: s ? s.planning_sessions : [],
+    aiPlanning: Boolean(askModel),
   });
 });
 

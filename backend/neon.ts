@@ -5,6 +5,8 @@ import { defineConfig } from '@neon/config/v1';
 
 export default defineConfig({
   auth: true,
+  // One credential for the AI model that reads free-text plan requests (src/ai-plan.ts). Calls need prepaid credits.
+  aiGateway: true,
   // Object Storage. Private: every read and write needs a credential (presigned URLs for the browser).
   // For documents students import later; nothing uses it yet.
   buckets: {

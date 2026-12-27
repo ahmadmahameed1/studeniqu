@@ -39,6 +39,38 @@
     return task.status !== 'done' && !!task.due && task.due < todayISO;
   }
 
+  /* Total free study hours in a week (days 0-6). Missing or invalid values count as 0. */
+  function weeklyHours(availability) {
+    var sum = 0;
+    for (var wd = 0; wd < 7; wd++) {
+      var v = Number((availability || {})[wd]);
+      if (v > 0) sum += v;
+    }
+    return round(sum);
+  }
+
+  /*
+   * Hours of work left on open tasks due in the next 7 days (today + 6), overdue tasks included.
+   * Tasks without a due date or an estimate are not counted.
+   */
+  function weekLoad(tasks, todayISO) {
+    var last = addDays(todayISO, 6);
+    var sum = 0;
+    (tasks || []).forEach(function (t) {
+      if (t.status === 'done' || !t.due || t.due > last) return;
+      sum += remainingHours(t);
+    });
+    return round(sum);
+  }
+
+  /* Hebrew line comparing the week's work with the free hours. Empty when there is no work. */
+  function loadText(freeHours, loadHours) {
+    if (!(loadHours > 0)) return '';
+    var line = 'עבודה שנותרה למשימות של 7 הימים הקרובים: ' + loadHours + ' שעות. ';
+    if (loadHours <= freeHours) return line + 'יש מספיק שעות פנויות.';
+    return line + 'חסרות ' + round(loadHours - freeHours) + ' שעות פנויות.';
+  }
+
   /* Whole days from todayISO to iso (negative when iso is in the past). */
   function daysUntil(iso, todayISO) {
     return Math.round((parseISO(iso) - parseISO(todayISO)) / 86400000);
@@ -55,14 +87,18 @@
   }
 
   function defaultOptions() {
-    return { mode: 'week', excludedDays: [], maxPerDay: null, extraHours: {} };
+    return {
+      mode: 'week', excludedDays: [], maxPerDay: null, extraHours: {},
+      dayLimits: {}, priorityTasks: [], skippedTasks: []
+    };
   }
 
   /*
    * Build a proposed plan.
    * tasks: [{id, title, course, due:'YYYY-MM-DD', estHours, status, subtasks:[{title, done}]}]
    * availability: {0..6: hours} (0 = Sunday)
-   * options: {mode:'day'|'week', excludedDays:[weekday], maxPerDay:number|null, extraHours:{weekday:hours}}
+   * options: {mode:'day'|'week', excludedDays:[weekday], maxPerDay:number|null, extraHours:{weekday:hours},
+   *           dayLimits:{weekday:hours}, priorityTasks:[taskId] (planned first), skippedTasks:[taskId] (left out)}
    */
   function buildPlan(tasks, availability, options, todayISO) {
     var opts = Object.assign(defaultOptions(), options || {});
@@ -76,15 +112,24 @@
       var cap = Number(availability[wd]) || 0;
       if (opts.maxPerDay != null) cap = Math.min(cap, opts.maxPerDay);
       cap += Number(opts.extraHours[wd]) || 0;
+      if (opts.dayLimits[wd] != null) cap = Math.min(cap, Number(opts.dayLimits[wd]) || 0);
       if (opts.excludedDays.indexOf(wd) !== -1) cap = 0;
       days.push({ date: date, weekday: wd, capacity: round(cap), free: round(cap), sessions: [] });
     }
 
-    var open = tasks.filter(function (t) { return t.status !== 'done'; });
+    var isSkipped = function (t) { return opts.skippedTasks.indexOf(t.id) !== -1; };
+    var rank = function (t) {
+      var i = opts.priorityTasks.indexOf(t.id);
+      return i === -1 ? opts.priorityTasks.length : i;
+    };
+    var notDone = tasks.filter(function (t) { return t.status !== 'done'; });
+    var skipped = notDone.filter(isSkipped);
+    var open = notDone.filter(function (t) { return !isSkipped(t); });
     var missingEstimate = open.filter(function (t) { return !(t.estHours > 0); });
     var plannable = open
       .filter(function (t) { return remainingHours(t) > 0; })
       .sort(function (a, b) {
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
         var ao = isOverdue(a, todayISO), bo = isOverdue(b, todayISO);
         if (ao !== bo) return ao ? -1 : 1;
         var ad = a.due || '9999-12-31', bd = b.due || '9999-12-31';
@@ -119,6 +164,7 @@
       days: days,
       shortfall: shortfall,
       missingEstimate: missingEstimate.map(function (t) { return { taskId: t.id, title: t.title }; }),
+      skipped: skipped.map(function (t) { return { taskId: t.id, title: t.title }; }),
       totalPlanned: totalPlanned
     };
   }
@@ -139,6 +185,39 @@
     return missed;
   }
 
+  /*
+   * What the approved plan has for today: one entry per task (sessions of the same task are added up),
+   * in plan order, with the task's current title, course and status. Sessions of deleted tasks are skipped.
+   */
+  function todaySessions(plan, tasks, todayISO) {
+    if (!plan || !plan.days) return [];
+    var day = plan.days.filter(function (d) { return d.date === todayISO; })[0];
+    if (!day) return [];
+    var byId = {};
+    (tasks || []).forEach(function (t) { byId[t.id] = t; });
+    var list = [], seen = {};
+    day.sessions.forEach(function (s) {
+      var t = byId[s.taskId];
+      if (!t) return;
+      if (seen[s.taskId]) { seen[s.taskId].hours = round(seen[s.taskId].hours + s.hours); return; }
+      seen[s.taskId] = { taskId: t.id, title: t.title, course: t.course || '', hours: s.hours, done: t.status === 'done' };
+      list.push(seen[s.taskId]);
+    });
+    return list;
+  }
+
+  /* Hebrew line for the "today" card. */
+  function todayText(hasPlan, list) {
+    if (!hasPlan) return 'עדיין אין תוכנית מאושרת. לחצו "הצע תוכנית" ואשרו אותה, ותראו כאן מה לומדים היום.';
+    if (!list.length) return 'אין להיום מקטעי למידה בתוכנית המאושרת.';
+    var hours = round(list.reduce(function (s, x) { return s + x.hours; }, 0));
+    var done = list.filter(function (x) { return x.done; }).length;
+    var line = 'היום ' + (hours === 1 ? 'מתוכננת שעה אחת' : 'מתוכננות ' + hours + ' שעות') +
+      (list.length === 1 ? ' למשימה אחת.' : ' ל-' + list.length + ' משימות.');
+    if (done === list.length) return line + ' כל המשימות של היום הושלמו!';
+    return done ? line + ' הושלמו ' + done + ' מתוך ' + list.length + '.' : line;
+  }
+
   var api = {
     DAY_NAMES: DAY_NAMES,
     toISO: toISO,
@@ -148,9 +227,14 @@
     isOverdue: isOverdue,
     daysUntil: daysUntil,
     dueLabel: dueLabel,
+    weeklyHours: weeklyHours,
+    weekLoad: weekLoad,
+    loadText: loadText,
     defaultOptions: defaultOptions,
     buildPlan: buildPlan,
-    missedSessions: missedSessions
+    missedSessions: missedSessions,
+    todaySessions: todaySessions,
+    todayText: todayText
   };
 
   root.Studeniqu = root.Studeniqu || {};

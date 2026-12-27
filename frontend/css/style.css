@@ -220,6 +220,14 @@ legend { padding: 0; font-size: .92rem; color: var(--muted); }
 
 /* ---------- tasks ---------- */
 .task-search { margin-top: 16px; }
+.task-sort { margin-top: 12px; max-width: 320px; }
+.status-filter { margin-top: 12px; }
+.status-filter-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip-option { min-height: 32px; padding: 4px 12px; border: 1px solid var(--control-border); border-radius: 999px; background: var(--card); cursor: pointer; }
+.chip-option:has(input:checked) { background: var(--peach-soft); font-weight: 600; }
+.chip-option input { margin: 0; }
+.result-count { margin: 10px 0 0; font-size: .9rem; }
+.result-count:empty { display: none; }
 .task-list { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .task {
   border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--card);
@@ -248,6 +256,11 @@ legend { padding: 0; font-size: .92rem; color: var(--muted); }
 .avail-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
 .avail-grid label { align-items: center; text-align: center; }
 .avail-grid input { width: 100%; text-align: center; }
+.avail-total { margin: 8px 0 0; font-size: .92rem; }
+.avail-total strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.week-load { margin: 4px 0 0; font-size: .92rem; color: var(--muted); }
+.week-load:empty { display: none; }
+.week-load.short { color: var(--warn); font-weight: 600; }
 
 .plan-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .plan-controls fieldset { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -298,6 +311,14 @@ legend { padding: 0; font-size: .92rem; color: var(--muted); }
     --chart-muted: #D2B8A9;
   }
 }
+.today-card { margin-bottom: 16px; }
+.today-card p { margin: 0; }
+.today-list { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.today-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--peach-soft); border-inline-start: 4px solid var(--orange); }
+.today-list li.done { background: var(--teal-soft); border-inline-start-color: var(--ok); }
+.today-list li.done .today-title { text-decoration: line-through; }
+.today-title { font-weight: 600; color: var(--text); }
+.today-meta { font-size: .9rem; color: var(--text); }
 .charts-card { margin-bottom: 16px; }
 .charts-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .charts-head h2 { margin: 0; }

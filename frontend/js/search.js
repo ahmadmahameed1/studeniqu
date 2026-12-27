@@ -1,4 +1,4 @@
-/* STUDENIQU search: filter tasks by title or course. Pure, no DOM. */
+/* STUDENIQU search: filter tasks by title or course and by status, and sort them. Pure, no DOM. */
 (function (root) {
   'use strict';
 
@@ -18,6 +18,100 @@
     });
   }
 
+  /* Status filters, in the order they are shown. "overdue" is any open task past its due date. */
+  var STATUS_FILTERS = [
+    { value: 'all', label: 'הכול' },
+    { value: 'todo', label: 'לביצוע' },
+    { value: 'doing', label: 'בתהליך' },
+    { value: 'done', label: 'הושלם' },
+    { value: 'overdue', label: 'באיחור' }
+  ];
+
+  /* Same rule as planner.isOverdue: not done, has a due date, and the date is before today. */
+  function isOverdue(task, todayISO) {
+    return task.status !== 'done' && !!task.due && task.due < todayISO;
+  }
+
+  function matchesStatus(task, status, todayISO) {
+    if (status === 'overdue') return isOverdue(task, todayISO);
+    if (status === 'todo' || status === 'doing' || status === 'done') return task.status === status;
+    return true; // 'all' or an unknown value
+  }
+
+  /* Returns the tasks that match the status filter. The input array is not changed. */
+  function filterByStatus(tasks, status, todayISO) {
+    return tasks.filter(function (t) { return matchesStatus(t, status, todayISO); });
+  }
+
+  /* How many tasks each status filter would show: { all, todo, doing, done, overdue }. */
+  function statusCounts(tasks, todayISO) {
+    var counts = {};
+    STATUS_FILTERS.forEach(function (f) {
+      counts[f.value] = filterByStatus(tasks, f.value, todayISO).length;
+    });
+    return counts;
+  }
+
+  /* Hebrew line for screen readers and the list header, e.g. "מוצגות 2 מתוך 5 משימות". */
+  function resultText(shown, total) {
+    if (total === 0) return '';
+    if (shown === total) return total === 1 ? 'מוצגת משימה אחת' : 'מוצגות כל ' + total + ' המשימות';
+    return 'מוצגות ' + shown + ' מתוך ' + total + ' משימות';
+  }
+
+  /* Sort orders for the task list, in the order they are shown. "smart" is the original order. */
+  var SORT_OPTIONS = [
+    { value: 'smart', label: 'חכם (באיחור קודם, ואז לפי מועד)' },
+    { value: 'due', label: 'מועד הגשה' },
+    { value: 'course', label: 'קורס' },
+    { value: 'title', label: 'שם המשימה' },
+    { value: 'hours', label: 'שעות שנותרו (הכי הרבה קודם)' }
+  ];
+
+  function compareText(a, b) {
+    return String(a || '').localeCompare(String(b || ''), 'he');
+  }
+
+  /* Due dates are ISO strings; a task without a due date goes after the dated ones. */
+  function compareDue(a, b) {
+    if (!a.due !== !b.due) return a.due ? -1 : 1;
+    return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+  }
+
+  /*
+   * Returns a sorted copy of the tasks. Done tasks always go last. Ties are broken by due date,
+   * then by title, so the order is always the same. hoursFn(task) gives the hours left (for "hours");
+   * without it the estimate is used. An unknown sort value falls back to "smart".
+   */
+  function sortTasks(tasks, by, todayISO, hoursFn) {
+    var hours = hoursFn || function (t) { return t.estHours > 0 ? t.estHours : 0; };
+    return tasks.slice().sort(function (a, b) {
+      var ad = a.status === 'done', bd = b.status === 'done';
+      if (ad !== bd) return ad ? 1 : -1;
+      var c = 0;
+      if (by === 'course') {
+        if (!a.course !== !b.course) return a.course ? -1 : 1; // tasks without a course go last
+        c = compareText(a.course, b.course);
+      } else if (by === 'title') {
+        c = compareText(a.title, b.title);
+      } else if (by === 'hours') {
+        c = hours(b) - hours(a);
+      } else if (by !== 'due') {
+        var ao = isOverdue(a, todayISO), bo = isOverdue(b, todayISO);
+        if (ao !== bo) return ao ? -1 : 1;
+      }
+      return c || compareDue(a, b) || compareText(a.title, b.title);
+    });
+  }
+
   root.Studeniqu = root.Studeniqu || {};
-  root.Studeniqu.search = { filterTasks: filterTasks };
+  root.Studeniqu.search = {
+    filterTasks: filterTasks,
+    STATUS_FILTERS: STATUS_FILTERS,
+    filterByStatus: filterByStatus,
+    statusCounts: statusCounts,
+    resultText: resultText,
+    SORT_OPTIONS: SORT_OPTIONS,
+    sortTasks: sortTasks
+  };
 })(window);
