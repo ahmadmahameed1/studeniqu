@@ -186,6 +186,75 @@
     $('task-title').focus();
   }
 
+  /* ---------- AI suggestion for one task: hours and steps, saved only after the student approves ---------- */
+
+  var Sug = window.Studeniqu.suggest;
+  var suggestion = null; // { id, busy, error, draft }; one at a time
+
+  function askSuggestion(task) {
+    if (suggestion && suggestion.busy) return;
+    var mine = suggestion = { id: task.id, busy: true, error: '', draft: null };
+    renderTasks();
+    Cloud.suggestTask(task, today()).then(function (answer) {
+      mine.draft = Sug.toDraft(task, answer);
+      if (Sug.isEmpty(mine.draft)) {
+        mine.draft = null;
+        mine.error = 'אין מספיק מידע להצעה. כותרת מפורטת יותר תעזור, למשל "תרגיל 3 בסטטיסטיקה".';
+      }
+    }, function (err) { mine.error = Sug.errorText(err && err.status); }).then(function () {
+      if (suggestion !== mine) return; // closed, or another account
+      mine.busy = false;
+      renderTasks();
+      if (mine.draft && document.activeElement === document.querySelector('[data-focus="suggest-' + task.id + '"]')) moveFocus('sug-title');
+    });
+  }
+
+  function closeSuggestion(task) {
+    suggestion = null;
+    render();
+    restoreFocus('suggest-' + task.id, 'tasks-title');
+  }
+
+  function renderSuggestion(task) {
+    if (!suggestion || suggestion.id !== task.id) return null;
+    if (!suggestion.draft) {
+      return el('p', { class: 'sug muted', role: 'status', text: suggestion.busy ? 'ה-AI מכין הצעה…' : suggestion.error });
+    }
+    var d = suggestion.draft;
+    var parts = [el('h4', { id: 'sug-title', tabindex: '-1', text: 'הצעת AI, עוד לא נשמרה' })];
+    if (d.reason) parts.push(el('p', { class: 'muted small', text: d.reason }));
+    if (d.hours !== '') {
+      var useHours = el('input', { type: 'checkbox', id: 'sug-use-hours', onchange: function (e) { d.useHours = e.target.checked; } });
+      useHours.checked = d.useHours;
+      var hours = el('input', { type: 'number', id: 'sug-hours', min: '0.5', max: '200', step: '0.5', value: d.hours,
+        'aria-label': 'שעות עבודה מוצעות', oninput: function (e) { d.hours = e.target.value; } });
+      parts.push(el('div', { class: 'sug-hours' }, [
+        el('label', { class: 'inline' }, [useHours, document.createTextNode(' שעות עבודה:')]), hours,
+        task.estHours > 0 ? el('span', { class: 'muted small', text: 'עכשיו: ' + task.estHours }) : null
+      ]));
+    }
+    if (d.steps.length) {
+      parts.push(el('ul', { class: 'subtasks', 'aria-label': 'תתי-משימות מוצעות' }, d.steps.map(function (s) {
+        var cb = el('input', { type: 'checkbox', onchange: function (e) { s.selected = e.target.checked; } });
+        cb.checked = s.selected;
+        return el('li', null, [el('label', { class: 'inline' }, [cb, document.createTextNode(' ' + s.title)])]);
+      })));
+    }
+    var error = el('p', { class: 'note warn', role: 'alert', hidden: 'hidden' });
+    parts.push(error, el('div', { class: 'task-actions' }, [
+      el('button', { type: 'button', class: 'btn small primary', id: 'sug-approve', text: 'הוספה למשימה', onclick: function () {
+        var res = Sug.apply(task, d);
+        if (res.error) { error.textContent = res.error; error.hidden = false; return; }
+        task.estHours = res.estHours;
+        task.subtasks = res.subtasks;
+        save();
+        closeSuggestion(task);
+      } }),
+      el('button', { type: 'button', class: 'btn small', id: 'sug-cancel', text: 'ביטול', onclick: function () { closeSuggestion(task); } })
+    ]));
+    return el('div', { class: 'sug', role: 'group', 'aria-labelledby': 'sug-title' }, parts);
+  }
+
   function renderTask(task) {
     var t0 = today();
     var overdue = P.isOverdue(task, t0);
@@ -212,6 +281,9 @@
 
     var actions = el('div', { class: 'task-actions' }, [
       status,
+      aiOn && task.status !== 'done' ? el('button', { type: 'button', class: 'btn small', text: '✨ הצעת AI',
+        'aria-label': 'הצעת AI לשעות ולתתי-משימות של ' + task.title, 'data-focus': 'suggest-' + task.id,
+        onclick: function () { askSuggestion(task); } }) : null,
       el('button', { type: 'button', class: 'btn small', text: 'עריכה', 'aria-label': 'עריכת המשימה ' + task.title,
         'data-focus': 'edit-' + task.id, onclick: function () { startEdit(task); } }),
       el('button', { type: 'button', class: 'btn small danger', text: 'מחיקה', 'aria-label': 'מחיקת המשימה ' + task.title,
@@ -257,7 +329,8 @@
         actions
       ]),
       subList,
-      task.status === 'done' ? null : subForm
+      task.status === 'done' ? null : subForm,
+      task.status === 'done' ? null : renderSuggestion(task)
     ]);
   }
 
@@ -1225,6 +1298,8 @@
       aiOn = remote.aiPlanning === true;
       aiPending = null;
       $('ai-note').hidden = !aiOn;
+      $('task-ai-note').hidden = !aiOn;
+      suggestion = null;
       resetSyllabus();
       $('syllabus').hidden = !aiOn;
       $('syllabus').open = false;

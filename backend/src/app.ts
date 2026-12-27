@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { createReadSyllabus, createImportRoutes, importLimitsFrom } from './ai-import.ts';
 import { createAskModel, createPlanRoutes, createTake, limitsFrom } from './ai-plan.ts';
+import { createSuggestTask, createTaskRoutes, taskLimitsFrom } from './ai-task.ts';
 import { createNotesRealtime, notesQuery } from './notes-live.ts';
 
 // Set per environment on Railway, and in .env.local for local work. Fail at start, not on the first request.
@@ -161,6 +162,7 @@ const requireUser = async (c: any, next: () => Promise<void>) => {
 app.use('/state', requireUser);
 app.use('/plan/*', requireUser);
 app.use('/import/*', requireUser);
+app.use('/task/*', requireUser);
 app.use('/notes', requireUser);
 app.use('/notes/*', requireUser);
 
@@ -168,6 +170,15 @@ app.use('/notes/*', requireUser);
 app.route(
   '/plan',
   createPlanRoutes({ ask: askModel, take: createTake((sql, params) => pool.query(sql, params), limitsFrom(process.env)), validate: validateState })
+);
+
+// Hours and steps suggested for one task: POST /task/suggest. The student approves them in the app.
+app.route(
+  '/task',
+  createTaskRoutes({
+    suggest: createSuggestTask(process.env),
+    take: createTake((sql, params) => pool.query(sql, params), taskLimitsFrom(process.env), 'task:'),
+  })
 );
 
 // Assignments found in a syllabus: POST /import/syllabus. The document is not stored, and the tasks are saved only

@@ -204,6 +204,12 @@
     return api('POST', '/import/syllabus', doc.file ? { today: todayISO, file: doc.file } : { today: todayISO, text: doc.text });
   }
 
+  /* Hours and steps the AI suggests for one task. Nothing is saved. */
+  function suggestTask(task, todayISO) {
+    return api('POST', '/task/suggest', { today: todayISO, title: task.title, course: task.course, due: task.due, estHours: task.estHours,
+      subtasks: (task.subtasks || []).map(function (s) { return s.title; }) });
+  }
+
   /* Live notes (Neon Realtime): the API seals the signed-in user's query; writes return their txid. */
   function sealNotes() { return api('POST', '/notes/live', {}); }
   function addNote(id, body) { return api('POST', '/notes', { id: id, body: body }); }
@@ -212,6 +218,7 @@
   S.cloud = {
     planChat: planChat,
     readSyllabus: readSyllabus,
+    suggestTask: suggestTask,
     sealNotes: sealNotes,
     addNote: addNote,
     deleteNote: deleteNote,

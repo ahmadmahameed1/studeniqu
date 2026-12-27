@@ -39,7 +39,7 @@ create table if not exists notes (
 create index if not exists notes_user_created on notes (user_id, created_at desc);
 
 -- Daily count of AI requests, so the cost stays bounded. user_id '*' counts all users together.
--- Syllabus imports are counted apart, with the prefix 'import:' ('import:<user id>' and 'import:*').
+-- Syllabus imports and task suggestions are counted apart, with the prefixes 'import:' and 'task:' ('import:<user id>', 'import:*').
 create table if not exists ai_usage (
   user_id  text    not null,
   day      date    not null,
