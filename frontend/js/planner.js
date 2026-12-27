@@ -49,6 +49,28 @@
     return round(sum);
   }
 
+  /*
+   * Hours of work left on open tasks due in the next 7 days (today + 6), overdue tasks included.
+   * Tasks without a due date or an estimate are not counted.
+   */
+  function weekLoad(tasks, todayISO) {
+    var last = addDays(todayISO, 6);
+    var sum = 0;
+    (tasks || []).forEach(function (t) {
+      if (t.status === 'done' || !t.due || t.due > last) return;
+      sum += remainingHours(t);
+    });
+    return round(sum);
+  }
+
+  /* Hebrew line comparing the week's work with the free hours. Empty when there is no work. */
+  function loadText(freeHours, loadHours) {
+    if (!(loadHours > 0)) return '';
+    var line = 'עבודה שנותרה למשימות של 7 הימים הקרובים: ' + loadHours + ' שעות. ';
+    if (loadHours <= freeHours) return line + 'יש מספיק שעות פנויות.';
+    return line + 'חסרות ' + round(loadHours - freeHours) + ' שעות פנויות.';
+  }
+
   /* Whole days from todayISO to iso (negative when iso is in the past). */
   function daysUntil(iso, todayISO) {
     return Math.round((parseISO(iso) - parseISO(todayISO)) / 86400000);
@@ -159,6 +181,8 @@
     daysUntil: daysUntil,
     dueLabel: dueLabel,
     weeklyHours: weeklyHours,
+    weekLoad: weekLoad,
+    loadText: loadText,
     defaultOptions: defaultOptions,
     buildPlan: buildPlan,
     missedSessions: missedSessions

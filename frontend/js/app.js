@@ -308,8 +308,14 @@
     renderWeeklyTotal();
   }
 
+  /* Weekly free hours, and the work left on tasks due in the next 7 days compared with them. */
   function renderWeeklyTotal() {
-    $('avail-total').textContent = P.weeklyHours(state.availability);
+    var free = P.weeklyHours(state.availability);
+    var load = P.weekLoad(state.tasks, today());
+    $('avail-total').textContent = free;
+    var box = $('week-load');
+    box.textContent = P.loadText(free, load);
+    box.classList.toggle('short', load > free);
   }
 
   /* ---------- plans ---------- */
@@ -580,6 +586,7 @@
   function render() {
     renderSummary();
     renderTasks();
+    renderWeeklyTotal();
     renderApproved();
     renderReplan();
     renderCharts();

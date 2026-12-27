@@ -377,6 +377,29 @@
     eq(P.weeklyHours({ 0: 2, 1: -3, 2: 'abc', 6: '4' }), 6);
   });
 
+  test('week load: work left on open tasks due in the next 7 days, overdue included', function () {
+    var tasks = [
+      task('late', '2026-11-20', 2),                          // overdue: counted
+      task('today', TODAY, 3),                                // today: counted
+      task('day7', '2026-11-28', 1.5),                        // today + 6: counted
+      task('day8', '2026-11-29', 4),                          // today + 7: not counted
+      task('done', TODAY, 5, { status: 'done' }),             // done: not counted
+      task('nodue', '', 2),                                   // no due date: not counted
+      task('noest', TODAY, 0),                                // no estimate: not counted
+      task('half', TODAY, 4, { subtasks: [{ title: 'a', done: true }, { title: 'b', done: false }] }) // half left: 2
+    ];
+    eq(P.weekLoad(tasks, TODAY), 8.5);
+    eq(P.weekLoad([], TODAY), 0);
+    eq(P.weekLoad(null, TODAY), 0);
+  });
+
+  test('week load: Hebrew line says whether the free hours are enough', function () {
+    eq(P.loadText(17, 0), '');
+    eq(P.loadText(17, 12), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 12 שעות. יש מספיק שעות פנויות.');
+    eq(P.loadText(12, 12), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 12 שעות. יש מספיק שעות פנויות.');
+    eq(P.loadText(10, 14.5), 'עבודה שנותרה למשימות של 7 הימים הקרובים: 14.5 שעות. חסרות 4.5 שעות פנויות.');
+  });
+
   test('cloud: Hebrew messages for sign-in errors', function () {
     var C = window.Studeniqu.cloud;
     eq(C.authMessage({ code: 'INVALID_EMAIL_OR_PASSWORD' }), 'האימייל או הסיסמה שגויים.');
