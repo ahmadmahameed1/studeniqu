@@ -1238,7 +1238,7 @@
     $('auth-view').hidden = view !== 'auth';
     $('app-view').hidden = view !== 'app';
     $('app-toolbar').hidden = view !== 'app';
-    $('user-bar').hidden = view !== 'app';
+    $('user-bar').hidden = $('signout-btn').hidden = view !== 'app';
     if (view !== 'app') $('notif-panel').hidden = true;
   }
 

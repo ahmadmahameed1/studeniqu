@@ -138,9 +138,10 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 
 /* One pill with a highlight that slides to the chosen language. The order is fixed (dir="rtl" on the element),
    so the buttons don't move under the pointer when the page changes direction. */
+.corner { position: absolute; top: 20px; left: 16px; z-index: 2; display: flex; align-items: center; gap: 10px; }
+.btn.signout { min-height: 44px; padding: 8px 20px; font-size: 1.05rem; box-shadow: var(--shadow); white-space: nowrap; }
 .lang-switch {
-  position: absolute; top: 20px; left: 16px; z-index: 2; /* the left corner in every language */
-  display: grid; grid-template-columns: repeat(3, 42px); isolation: isolate; padding: 4px;
+  position: relative; display: grid; grid-template-columns: repeat(3, 42px); isolation: isolate; padding: 4px;
   background: var(--card); border: 1px solid var(--control-border); border-radius: 999px; box-shadow: var(--shadow);
 }
 .lang-switch::before {
@@ -170,7 +171,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
   .lang-switch button:hover .lang-name { opacity: 1; }
   .lang-switch button:not([aria-pressed="true"]):hover .lang-sign { box-shadow: 0 0 0 2px currentColor; }
 }
-@media (max-width: 640px) { .lang-switch { top: 14px; } }
+@media (max-width: 1000px) { .corner { top: 14px; } }
 @media (prefers-reduced-motion: no-preference) {
   .lang-switch::before { transition: inset-inline-start .35s cubic-bezier(.3, 1.2, .5, 1); }
   .lang-name { transition: opacity .15s; }
@@ -208,7 +209,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 
 /* ---------- header ---------- */
 .topbar { position: relative; padding: 22px 16px 8px; max-width: 1200px; margin: 0 auto; }
-@media (max-width: 640px) { .topbar { padding-top: 78px; } } /* the language signs get their own row */
+@media (max-width: 1000px) { .topbar { padding-top: 78px; } } /* no room beside the title: the corner gets its own row */
 
 /* Main title, centered: bold Fredoka (rounded; Latin and Hebrew) with a gradient in the deep "-ink" tones
    (each stop keeps >= 4.5:1 on --bg, see --title-* and PALETTE in tests/a11y.test.js), a soft glow,
