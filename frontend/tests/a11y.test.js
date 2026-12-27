@@ -241,6 +241,12 @@
       ok(forced, 'title falls back to CanvasText in forced-colors mode');
     });
 
+    record('app: the achievements card comes after the tasks and the plan, with its badges folded', function () {
+      var card = doc.querySelector('.achievements');
+      ok(doc.getElementById('plan-title').compareDocumentPosition(card) & 4, 'card is after the plan'); // 4 = following
+      ok(!doc.querySelector('.ach-details').open, 'badges start folded');
+    });
+
     record('app: small buttons are at least 24x24 px (WCAG 2.5.8)', function () {
       Array.prototype.forEach.call(doc.querySelectorAll('.btn.small'), function (b) {
         if (!b.offsetParent) return; // hidden, for example on the sign-in screen

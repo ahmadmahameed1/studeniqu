@@ -9,9 +9,15 @@
 
   var DAY_CHOICES = [1, 2, 3, 7, 14];
   var DEFAULTS = { exams: true, examDays: [1, 3, 7], deadlines: true, deadlineDays: [1, 3], dueToday: true, overdue: true };
-  var EXAM_RE = /(מבחן|מבחנים|בוחן|בחינה|מועד א|מועד ב|exam|quiz|midterm|final)/i;
+  /* Whole words only, so "מועד אחרון" is not "מועד א". Preparing for an exam ("תרגיל הכנה למבחן") and a "final project" are not exams. */
+  var EXAM_RE = /(^|[^א-ת])[הב]?(מבחן|מבחנים|מבחני|בוחן|בחינה|בחינת|בחינות|מועד [אבג])(?![א-ת])/;
+  var EXAM_EN_RE = /\b(exams?|quiz|midterms?|finals?(?!\s+(project|paper|report|assignment|essay|presentation|submission)))\b/i;
+  var PREP_RE = /הכנה|הכנות|להתכונן|לקראת|חזרה|ללמוד|\b(prep\w*|study|practice|review)\b/i;
 
-  function isExam(task) { return EXAM_RE.test(task.title || ''); }
+  function isExam(task) {
+    var title = task.title || '';
+    return !PREP_RE.test(title) && (EXAM_RE.test(title) || EXAM_EN_RE.test(title));
+  }
 
   /* Fills in missing or invalid preferences with the defaults. */
   function normalizePrefs(p) {
@@ -45,6 +51,8 @@
     return 'בעוד ' + d + ' ימים';
   }
 
+  function ago(d) { return d === 1 ? 'אתמול' : d === 2 ? 'שלשום' : 'לפני ' + d + ' ימים'; }
+
   function label(task) { return '"' + task.title + '"' + (task.course ? ' (' + task.course + ')' : ''); }
 
   /* The notifications for today, most urgent first. Each id includes the task, its due date and the reminder step,
@@ -60,7 +68,8 @@
       if (d < 0) {
         if (!prefs.overdue) return;
         out.push({ id: base + 'overdue', taskId: t.id, kind: 'overdue', days: d, due: t.due,
-          text: 'המועד של ' + label(t) + ' עבר ' + (d === -1 ? 'אתמול' : 'לפני ' + (-d) + ' ימים') +
+          text: exam ? 'המבחן ' + label(t) + ' היה ' + ago(-d) + '. אפשר לסמן את המשימה כ"הושלם".' :
+            'המועד של ' + label(t) + ' עבר ' + ago(-d) +
             '. עוד אפשר להשלים, ו"תכנון מחדש מהיום" ימצא לזה זמן.' });
       } else if (d === 0) {
         if (!prefs.dueToday) return;

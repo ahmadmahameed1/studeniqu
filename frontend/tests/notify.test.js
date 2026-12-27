@@ -18,6 +18,14 @@
     ok(N.isExam({ title: 'מבחן מועד א' }));
     ok(N.isExam({ title: 'Final exam' }));
     ok(!N.isExam({ title: 'תרגיל 3' }));
+    ['מבחן מסכם', 'המבחן בסטטיסטיקה', "מועד ב' אלגברה", 'Midterm', 'Finals'].forEach(function (t) { ok(N.isExam({ title: t }), t); });
+    ['עבודה: מועד אחרון להגשה', 'תרגיל הכנה למבחן', 'חזרה לקראת מבחן', 'Final project', 'Study for exam', 'Example 3']
+      .forEach(function (t) { ok(!N.isExam({ title: t }), t); });
+  });
+
+  test('notify: an exam that is over is not something to complete', function () {
+    var text = N.build([task('a', 'מבחן מסכם', '2027-01-03')], null, T)[0].text;
+    ok(/היה לפני 7 ימים/.test(text) && !/עוד אפשר להשלים/.test(text), text);
   });
 
   test('notify: reminders for close exams and deadlines, today and overdue, most urgent first', function () {

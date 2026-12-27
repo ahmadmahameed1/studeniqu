@@ -103,24 +103,6 @@
       </div>
     </section>
 
-    <section class="achievements card" aria-labelledby="ach-title">
-      <div class="ach-head">
-        <h2 id="ach-title" tabindex="-1">ההישגים שלי</h2>
-        <span id="ach-count" class="badge"></span>
-      </div>
-      <div class="ach-week">
-        <div class="ach-week-top">
-          <span class="ach-week-title">ההתקדמות השבוע <span id="ach-week-range" class="muted"></span></span>
-          <strong id="ach-week-num"></strong>
-        </div>
-        <div class="ach-bar" id="ach-bar" role="progressbar" aria-labelledby="ach-week-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <span id="ach-bar-fill" class="ach-bar-fill"></span>
-        </div>
-        <p id="ach-week-label" class="ach-week-line"></p>
-      </div>
-      <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
-    </section>
-
     <section class="summary" aria-label="סיכום">
       <div class="stat"><span class="stat-num" id="stat-today">0</span><span class="stat-label">משימות להיום</span></div>
       <div class="stat warn"><span class="stat-num" id="stat-overdue">0</span><span class="stat-label">משימות באיחור</span></div>
@@ -292,6 +274,27 @@
         </div>
       </section>
     </div>
+
+    <section class="achievements card" aria-labelledby="ach-title">
+      <div class="ach-head">
+        <h2 id="ach-title" tabindex="-1">ההישגים שלי</h2>
+        <span id="ach-count" class="badge"></span>
+      </div>
+      <div class="ach-week">
+        <div class="ach-week-top">
+          <span class="ach-week-title">ההתקדמות השבוע <span id="ach-week-range" class="muted"></span></span>
+          <strong id="ach-week-num"></strong>
+        </div>
+        <div class="ach-bar" id="ach-bar" role="progressbar" aria-labelledby="ach-week-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="ach-bar-fill" class="ach-bar-fill"></span>
+        </div>
+        <p id="ach-week-label" class="ach-week-line"></p>
+      </div>
+      <details class="ach-details">
+        <summary>כל התגים</summary>
+        <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
+      </details>
+    </section>
   </main>
 
   <footer class="footer muted">
