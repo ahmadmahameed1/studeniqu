@@ -49,6 +49,15 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `backend/db/schema.sql` + `backend/db/migrate.mjs`: tables `tasks`, `student_settings` and `notes` (primary key `id`, no row-level security, as Realtime requires). `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
 - `backend/neon.ts`: declares `auth: true`, the private Object Storage bucket `documents` (for future document import; unused so far) and Realtime. Apply to the checked-out Neon branch with `npm run neon:deploy`.
 - `frontend/tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers; `tests/voice.test.js` (voice, with a fake SpeechRecognition) registers into `window.STUDENIQU_EXTRA_TESTS`, which `planner.test.js` runs.
+- `frontend/tests/a11y.js` + `tests/a11y.test.js`: accessibility helpers (contrast ratio, accessible name, automatic audit) and tests that load `index.html` in an iframe with a fake signed-in user (need a local static server; on `file://` they report "skipped").
+
+## Accessibility (WCAG 2.2 AA)
+
+- Every control needs an accessible name; per-task controls include the task title (`'מחיקת המשימה ' + task.title`).
+- Controls that re-render get `data-focus="<stable key>"` so `renderTasks` can restore focus. After an action that removes or hides the focused element, move focus with `moveFocus(id)`.
+- Never remove the focus outline without a `:focus-visible` replacement. Use `--focus` for rings and `--control-border` for form controls; text colors must stay >= 4.5:1 and UI parts >= 3:1 in light and dark. When a color changes, update `PALETTE` in `tests/a11y.test.js`.
+- Charts are `role="img"` with an `aria-label` that lists every value; nothing focusable inside them.
+- Use logical CSS properties (`inset-inline-start`, `padding-inline-start`) to keep RTL working.
 
 ## Code conventions
 

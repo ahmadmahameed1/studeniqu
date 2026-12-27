@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#app-view">דילוג לתוכן הראשי</a>
   <header class="topbar">
     <h1>STUDENIQU</h1>
     <p class="tagline">ניהול משימות ותכנון למידה</p>
@@ -19,11 +20,11 @@
       <span id="sync-status" class="muted" role="status"></span>
       <button type="button" id="signout-btn" class="btn small">יציאה</button>
     </div>
-    <div id="app-toolbar" class="toolbar" aria-label="נתונים" hidden>
+    <div id="app-toolbar" class="toolbar" role="group" aria-label="נתונים" hidden>
       <button type="button" id="sample-btn" class="btn">טעינת נתוני דוגמה</button>
       <button type="button" id="export-btn" class="btn">ייצוא נתונים</button>
       <button type="button" id="import-btn" class="btn">ייבוא נתונים</button>
-      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="קובץ נתונים לייבוא">
       <span id="data-msg" class="muted" role="status"></span>
     </div>
   </header>
@@ -49,7 +50,7 @@
     </p>
   </section>
 
-  <main id="app-view" hidden>
+  <main id="app-view" tabindex="-1" hidden>
     <section class="motivation" aria-labelledby="motivation-title">
       <div class="motivation-text">
         <p class="motivation-eyebrow" id="motivation-title">המשפט של היום</p>
@@ -108,7 +109,7 @@
       <p class="muted small">הרשימה מתעדכנת בזמן אמת: פתק שנוסף בטלפון או בלשונית אחרת מופיע כאן מיד, בלי רענון.</p>
     </section>
 
-    <div id="replan-banner" class="banner" hidden>
+    <div id="replan-banner" class="banner" role="status" hidden>
       <span id="replan-text"></span>
       <button type="button" id="replan-btn" class="btn primary">להציע תכנון מחדש</button>
     </div>
@@ -116,12 +117,12 @@
     <div class="grid">
       <!-- Tasks -->
       <section class="card" aria-labelledby="tasks-title">
-        <h2 id="tasks-title">משימות ומועדי הגשה</h2>
-        <form id="task-form" class="task-form" autocomplete="off">
+        <h2 id="tasks-title" tabindex="-1">משימות ומועדי הגשה</h2>
+        <form id="task-form" class="task-form" autocomplete="off" aria-label="הוספת משימה">
           <input type="hidden" id="task-id">
-          <label>כותרת<input id="task-title" required maxlength="120" placeholder="לדוגמה: תרגיל 3"></label>
+          <label>כותרת <span class="req">(חובה)</span><input id="task-title" required maxlength="120" placeholder="לדוגמה: תרגיל 3"></label>
           <label>קורס<input id="task-course" maxlength="80" placeholder="לדוגמה: מבני נתונים"></label>
-          <label>מועד הגשה<input id="task-due" type="date" required></label>
+          <label>מועד הגשה <span class="req">(חובה)</span><input id="task-due" type="date" required></label>
           <label>משך משוער (שעות)<input id="task-hours" type="number" min="0" max="200" step="0.5" placeholder="לא חובה"></label>
           <div class="form-actions">
             <button type="submit" class="btn primary" id="task-submit">הוספת משימה</button>
@@ -146,8 +147,11 @@
         </details>
 
         <div class="plan-controls">
-          <label class="inline"><input type="radio" name="mode" value="day"> תוכנית יומית</label>
-          <label class="inline"><input type="radio" name="mode" value="week" checked> תוכנית שבועית</label>
+          <fieldset>
+            <legend>סוג התוכנית</legend>
+            <label class="inline"><input type="radio" name="mode" value="day"> תוכנית יומית</label>
+            <label class="inline"><input type="radio" name="mode" value="week" checked> תוכנית שבועית</label>
+          </fieldset>
           <button type="button" id="propose-btn" class="btn primary">הצע תוכנית</button>
         </div>
         <p class="voice-hint">
@@ -155,15 +159,16 @@
           אפשר לשנות את התוכנית גם בדיבור: לחצו "הצע תוכנית", ואז על "דיבור" בצ׳אט שנפתח.
         </p>
 
-        <div id="draft" hidden>
-          <h3>הצעה לאישור <span class="badge">טיוטה, לא נשמרה</span></h3>
+        <div id="draft" role="region" aria-labelledby="draft-title" hidden>
+          <h3 id="draft-title" tabindex="-1">הצעה לאישור <span class="badge">טיוטה, לא נשמרה</span></h3>
           <div id="draft-notes"></div>
           <div id="draft-days" class="days"></div>
 
           <div class="chat">
-            <div id="chat-log" class="chat-log" aria-live="polite"></div>
-            <form id="chat-form" class="chat-form" autocomplete="off">
-              <input id="chat-input" placeholder='לדוגמה: "בלי יום שישי"' aria-label="בקשת שינוי">
+            <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-label="שיחה עם סוכן התכנון"></div>
+            <form id="chat-form" class="chat-form" autocomplete="off" aria-label="בקשת שינוי בתוכנית">
+              <label for="chat-input" class="visually-hidden">בקשת שינוי בתוכנית</label>
+              <input id="chat-input" placeholder='לדוגמה: "בלי יום שישי"'>
               <button type="button" id="voice-btn" class="btn voice-btn" aria-pressed="false" hidden>
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
                 <span id="voice-label">דיבור</span>
@@ -188,8 +193,8 @@
           </div>
         </div>
 
-        <div id="approved" hidden>
-          <h3>התוכנית המאושרת <span class="muted" id="approved-meta"></span></h3>
+        <div id="approved" role="region" aria-labelledby="approved-title" hidden>
+          <h3 id="approved-title" tabindex="-1">התוכנית המאושרת <span class="muted" id="approved-meta"></span></h3>
           <p id="planning-time" class="muted planning-time" hidden></p>
           <div id="approved-days" class="days"></div>
         </div>

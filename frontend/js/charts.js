@@ -45,6 +45,19 @@
 
   /* ---------- rendering ---------- */
 
+  /*
+   * Pure: one sentence a screen reader reads for a chart (WCAG 1.1.1). The SVG is role="img",
+   * so this text carries all the values; the "table view" checkbox gives the same data as a table.
+   */
+  function columnsSummary(items, unit) {
+    return items.map(function (d) {
+      return d.label + ': ' + d.planned + ' ' + unit + ' מתוך ' + d.capacity + ' פנויות';
+    }).join('; ');
+  }
+  function barsSummary(items, unit) {
+    return items.map(function (d) { return d.label + ': ' + d.value + ' ' + unit; }).join('; ');
+  }
+
   function svgEl(tag, attrs, text) {
     var n = document.createElementNS(SVG, tag);
     Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
@@ -80,7 +93,7 @@
     var W = 360, H = 190, top = 16, bottom = 28, left = 8, right = 30;
     var plotW = W - left - right, plotH = H - top - bottom;
     var max = niceMax(Math.max.apply(null, items.map(function (d) { return Math.max(d.planned, d.capacity); })));
-    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img' });
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img', 'aria-label': columnsSummary(items, unit) });
 
     [0, max / 2, max].forEach(function (v) {
       var y = top + plotH - (v / max) * plotH;
@@ -92,7 +105,9 @@
     var bw = Math.min(28, slot - 8);
     items.forEach(function (d, i) {
       var cx = left + plotW - slot * (i + 0.5);
-      var g = svgEl('g', { class: 'mark', tabindex: '0' });
+      // Not focusable: children of role="img" are hidden from screen readers, so a tab stop here
+      // would be empty. The values are in the svg's aria-label and in the table view.
+      var g = svgEl('g', { class: 'mark' });
       g.appendChild(svgEl('title', null, d.label + ': ' + d.planned + ' ' + unit + ' מתוך ' + d.capacity + ' פנויות'));
       g.appendChild(svgEl('rect', { x: cx - slot / 2, y: top, width: slot, height: plotH, class: 'hit' }));
       if (d.capacity > 0) {
@@ -117,11 +132,11 @@
     var xEnd = W - labelW;
     var plotW = xEnd - valueW;
     var max = Math.max.apply(null, items.map(function (d) { return d.value; })) || 1;
-    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img' });
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img', 'aria-label': barsSummary(items, unit) });
 
     items.forEach(function (d, i) {
       var y = top + i * rowH;
-      var g = svgEl('g', { class: 'mark', tabindex: '0' });
+      var g = svgEl('g', { class: 'mark' });
       g.appendChild(svgEl('title', null, d.label + ': ' + d.value + ' ' + unit));
       g.appendChild(svgEl('rect', { x: 0, y: y, width: W, height: rowH, class: 'hit' }));
       g.appendChild(svgEl('text', { x: W - 4, y: y + rowH / 2 + 4, class: 'label', 'text-anchor': 'end' }, d.label));
@@ -180,5 +195,5 @@
     return data;
   }
 
-  root.Studeniqu.charts = { chartData: chartData, renderAll: renderAll };
+  root.Studeniqu.charts = { chartData: chartData, renderAll: renderAll, columnsSummary: columnsSummary, barsSummary: barsSummary };
 })(window);
