@@ -25,10 +25,12 @@
   var PALETTE = {
     light: { text: '#2b1d16', muted: '#6e5245', bg: '#fff8f1', card: '#ffffff', chip: '#fff0e6', warn: '#b32626',
       'warn-bg': '#ffe5e2', primary: '#ff8a4c', 'primary-text': '#2b1408', 'control-border': '#94705c', focus: '#6447c9',
-      'title-1': '#b0461a', 'title-2': '#b32626', 'title-3': '#6447c9' },
+      'title-1': '#b0461a', 'title-2': '#b32626', 'title-3': '#6447c9',
+      'bg-glow-1': '#ffe3d3', 'bg-glow-2': '#ece4ff', 'bg-glow-3': '#fff1c7' },
     dark: { text: '#fbefe6', muted: '#d2b8a9', bg: '#1c1411', card: '#271c17', chip: '#33251e', warn: '#ff9494',
       'warn-bg': '#3d2323', primary: '#ff8a4c', 'primary-text': '#2b1408', 'control-border': '#a78a7a', focus: '#c6b4ff',
-      'title-1': '#ffa877', 'title-2': '#ff9494', 'title-3': '#c6b4ff' }
+      'title-1': '#ffa877', 'title-2': '#ff9494', 'title-3': '#c6b4ff',
+      'bg-glow-1': '#3a2318', 'bg-glow-2': '#2a2140', 'bg-glow-3': '#33281a' }
   };
   var SURFACES = ['bg', 'card', 'chip', 'warn-bg'];
 
@@ -42,6 +44,12 @@
       ['control-border', 'focus'].forEach(function (u) {        // UI parts and focus ring: 3:1 (1.4.11)
         var r = A.contrastRatio(p[u], p[s]);
         if (r < 3) bad.push(u + ' on ' + s + ' = ' + r);
+      });
+    });
+    ['bg-glow-1', 'bg-glow-2', 'bg-glow-3'].forEach(function (g) { // page background glows: text, muted, warn and title stay 4.5:1
+      ['text', 'muted', 'warn', 'title-1', 'title-2', 'title-3'].forEach(function (t) {
+        var r = A.contrastRatio(p[t], p[g]);
+        if (r < 4.5) bad.push(t + ' on ' + g + ' = ' + r);
       });
     });
     ['title-1', 'title-2', 'title-3'].forEach(function (t) {      // main title gradient stops on the page: 4.5:1

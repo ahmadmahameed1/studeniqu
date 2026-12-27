@@ -50,6 +50,12 @@
   --title-glow: rgba(255, 107, 107, .22);
   --title-glow-strong: rgba(255, 107, 107, .4);
 
+  /* page background glows (text and muted text keep >= 4.5:1 on each) and the dot grid */
+  --bg-glow-1: #FFE3D3;
+  --bg-glow-2: #ECE4FF;
+  --bg-glow-3: #FFF1C7;
+  --bg-dot: rgba(176, 70, 26, .07);
+
   --font-display: "Rubik", "Segoe UI", Arial, sans-serif;
   --font-title: "Fredoka", "Rubik", "Segoe UI", Arial, sans-serif;
   --font-body: "Assistant", "Segoe UI", Arial, sans-serif;
@@ -83,6 +89,11 @@
     --title-glow: rgba(255, 138, 76, .28);
     --title-glow-strong: rgba(255, 138, 76, .5);
 
+    --bg-glow-1: #3A2318;
+    --bg-glow-2: #2A2140;
+    --bg-glow-3: #33281A;
+    --bg-dot: rgba(255, 168, 119, .06);
+
     --chip: #33251E;
     --field: #211814;
     --grad-soft: linear-gradient(135deg, #3B2A21 0%, #3A3120 55%, #2D2641 100%);
@@ -97,14 +108,29 @@
 /* The hidden attribute must win over display rules such as .banner { display: flex }. */
 [hidden] { display: none !important; }
 
+html { background: var(--bg); }
 body {
   margin: 0;
   font-family: var(--font-body);
   font-size: 16px;
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   line-height: 1.55;
+  min-height: 100vh;
 }
+/* Page background: soft peach, lilac and sun glows over the cream base, plus a faint dot grid.
+   It sits in a fixed layer behind everything (no background-attachment: fixed, which is slow on phones).
+   The glows are light enough that text and muted text keep >= 4.5:1 on them (--bg-glow-* in PALETTE). */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 1px 1px, var(--bg-dot) 1px, transparent 0) 0 0 / 22px 22px,
+    radial-gradient(60vmax 45vmax at 100% 0%, var(--bg-glow-1), transparent 65%),
+    radial-gradient(55vmax 45vmax at 0% 100%, var(--bg-glow-2), transparent 65%),
+    radial-gradient(40vmax 30vmax at 15% 20%, var(--bg-glow-3), transparent 70%),
+    var(--bg);
+}
+@media (forced-colors: active) { body::before { display: none; } }
 
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 
