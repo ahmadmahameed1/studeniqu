@@ -905,6 +905,165 @@
     reader.readAsText(file);
   });
 
+  /* ---------- tasks from a syllabus (AI) ---------- */
+
+  var Syl = window.Studeniqu.syllabus;
+  var sylRows = [];   // found items being reviewed; nothing is saved until the student adds them
+  var sylRun = 0;     // a late answer to an older request is ignored
+
+  function sylStatus(text) { $('syl-status').textContent = text; }
+  function sylError(text) { $('syl-error').textContent = text; $('syl-error').hidden = !text; }
+
+  function sylBusy(busy) {
+    $('syl-read').disabled = busy;
+    $('syl-form').setAttribute('aria-busy', String(busy));
+  }
+
+  function resetSyllabus() {
+    sylRun++;
+    sylRows = [];
+    $('syl-form').reset();
+    $('syl-list').textContent = '';
+    $('syl-review').hidden = true;
+    $('syl-form').hidden = false;
+    sylBusy(false);
+    sylError('');
+    sylStatus('');
+  }
+
+  function sylCount() {
+    var n = sylRows.filter(function (r) { return r.selected; }).length;
+    $('syl-add').textContent = n ? 'הוספת ' + Syl.countText(n) : 'הוספה';
+    $('syl-add').disabled = !n;
+  }
+
+  function renderSylRow(r, i) {
+    var field = function (label, key, attrs) {
+      var input = el('input', Object.assign({ id: 'syl-' + key + '-' + i, oninput: function (e) {
+        r[key] = e.target.value;
+        if (key === 'title' || key === 'course') title.textContent = r.title + (r.course ? ' (' + r.course + ')' : '');
+        // Filling in the missing date means the student wants the task.
+        if (key === 'due' && r.note === 'nodate' && r.due && !r.selected) { r.selected = box.checked = true; sylCount(); }
+      } }, attrs));
+      input.value = r[key];
+      return el('label', null, [
+        el('span', null, [document.createTextNode(label), el('span', { class: 'visually-hidden', text: ' של ' + name })]),
+        input
+      ]);
+    };
+    var name = r.title;
+    var title = el('span', { text: name + (r.course ? ' (' + r.course + ')' : '') });
+    var box = el('input', { type: 'checkbox', onchange: function (e) { r.selected = e.target.checked; sylCount(); } });
+    box.checked = r.selected;
+    return el('li', { class: 'syl-item' }, [
+      el('label', { class: 'inline syl-pick' }, [box, title]),
+      el('div', { class: 'syl-fields' }, [
+        field('מועד הגשה', 'due', { type: 'date' }),
+        field('שעות עבודה', 'hours', { type: 'number', min: '0', max: '200', step: '0.5', placeholder: 'לא חובה' })
+      ]),
+      r.note ? el('p', { class: 'syl-note', text: Syl.noteText(r.note) }) : null,
+      el('details', null, [
+        el('summary', null, [document.createTextNode('מקור ועריכה'), el('span', { class: 'visually-hidden', text: ' של ' + name })]),
+        r.source ? el('p', { class: 'muted small', text: 'במסמך: "' + r.source + '"' }) : null,
+        el('div', { class: 'syl-fields' }, [
+          field('כותרת', 'title', { maxlength: '120' }),
+          field('קורס', 'course', { maxlength: '80' })
+        ])
+      ])
+    ]);
+  }
+
+  function fileError() { return Object.assign(new Error('file'), { status: 415 }); }
+
+  /* A photo is redrawn as a smaller JPEG: cheaper to read, and the location saved by the camera is left out. */
+  function shrinkImage(file) {
+    return createImageBitmap(file).then(function (img) {
+      var scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // transparent pictures would turn black in a JPEG
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(fileError()); }, 'image/jpeg', 0.85);
+      });
+    }, function () { throw fileError(); });
+  }
+
+  function toBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result).split(',')[1] || ''); };
+      reader.onerror = function () { reject(fileError()); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  $('syl-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var file = $('syl-file').files[0];
+    var text = $('syl-text').value.trim();
+    if (!file && !text) { sylStatus('בחרו קובץ או הדביקו טקסט.'); return; }
+    if (file && text) { sylStatus('בחרו אחד מהשניים: קובץ או טקסט.'); return; }
+    var problem = file ? Syl.fileProblem(file) : '';
+    if (problem) { sylStatus(problem); return; }
+    var run = ++sylRun;
+    $('syl-review').hidden = true;
+    sylBusy(true);
+    sylStatus('קורא את המסמך…');
+    var ready = !file ? Promise.resolve({ text: text }) :
+      (Syl.isImage(file) ? shrinkImage(file) : Promise.resolve(file)).then(toBase64).then(function (data) { return { file: data }; });
+    ready.then(function (doc) {
+      return Cloud.readSyllabus(doc, today());
+    }).then(function (res) {
+      if (run !== sylRun) return;
+      sylBusy(false);
+      sylRows = Syl.reviewRows(res.items, state.tasks, today());
+      sylStatus(Syl.foundText(sylRows.length));
+      if (!sylRows.length) return;
+      sylError('');
+      var list = $('syl-list');
+      list.textContent = '';
+      sylRows.forEach(function (r, i) { list.appendChild(renderSylRow(r, i)); });
+      sylCount();
+      $('syl-review').hidden = false;
+      $('syl-form').hidden = true; // one step at a time keeps the screen short; cancel brings it back
+      moveFocus('syl-review-title');
+    }).catch(function (err) {
+      if (run !== sylRun) return;
+      sylBusy(false);
+      sylStatus(Syl.errorText(err && err.status));
+    });
+  });
+
+  $('syl-review').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var res = Syl.toTasks(sylRows, state.tasks.length, uid);
+    if (res.error) {
+      sylError(res.error);
+      if (res.row >= 0) {
+        var details = $('syl-' + res.field + '-' + res.row).closest('details.syllabus details');
+        if (details) details.open = true;
+        moveFocus('syl-' + res.field + '-' + res.row);
+      }
+      return;
+    }
+    state.tasks = state.tasks.concat(res.tasks);
+    save();
+    render();
+    resetSyllabus();
+    sylStatus(Syl.addedText(res.tasks));
+    moveFocus('tasks-title');
+  });
+
+  $('syl-cancel').addEventListener('click', function () {
+    resetSyllabus();
+    sylStatus('לא נוספו משימות.');
+    $('syl-file').focus();
+  });
+
   /* ---------- live notes (Neon Realtime, beta) ---------- */
 
   var RENEW_EARLY_MS = 10000;   // renew the sealed query 10 s before it expires (it lives about 60 s)
@@ -1056,6 +1215,9 @@
       aiOn = remote.aiPlanning === true;
       aiPending = null;
       $('ai-note').hidden = !aiOn;
+      resetSyllabus();
+      $('syllabus').hidden = !aiOn;
+      $('syllabus').open = false;
       draft = null;
       $('draft').hidden = true;
       resetForm();

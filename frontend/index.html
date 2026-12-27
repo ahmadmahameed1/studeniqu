@@ -191,6 +191,25 @@
             <button type="button" class="btn" id="task-cancel" hidden>ביטול עריכה</button>
           </div>
         </form>
+        <details id="syllabus" class="syllabus" hidden>
+          <summary>הוספת משימות מסילבוס <span class="badge">AI</span></summary>
+          <form id="syl-form" class="syl-form" autocomplete="off" aria-label="קריאת סילבוס">
+            <label>PDF, Word או תמונה<input id="syl-file" type="file" accept=".pdf,.docx,image/*"></label>
+            <label>או הדבקת טקסט<textarea id="syl-text" rows="2" maxlength="30000" placeholder="לדוגמה: תרגיל 3 להגשה עד 12.1.27"></textarea></label>
+            <p class="muted small">נשלח למודל AI חיצוני ולא נשמר אצלנו. עדיף בלי פרטים אישיים.</p>
+            <div class="form-actions"><button type="submit" id="syl-read" class="btn">מציאת מטלות</button></div>
+          </form>
+          <p id="syl-status" class="syl-status" role="status"></p>
+          <form id="syl-review" class="syl-review" autocomplete="off" aria-labelledby="syl-review-title" novalidate hidden>
+            <h3 id="syl-review-title" tabindex="-1">משימות לאישור</h3>
+            <ul id="syl-list" class="syl-list"></ul>
+            <p id="syl-error" class="note warn" role="alert" hidden></p>
+            <div class="form-actions">
+              <button type="submit" id="syl-add" class="btn primary">הוספה</button>
+              <button type="button" id="syl-cancel" class="btn">ביטול</button>
+            </div>
+          </form>
+        </details>
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="שם משימה או קורס">
         </label>
@@ -294,6 +313,7 @@
   <script src="js/notify.js"></script>
   <script src="js/data.js"></script>
   <script src="js/search.js"></script>
+  <script src="js/syllabus.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/metrics.js"></script>
   <script src="data/sample-data.js"></script>
