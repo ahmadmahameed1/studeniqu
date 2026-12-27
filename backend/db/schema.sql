@@ -37,3 +37,11 @@ create table if not exists notes (
 );
 
 create index if not exists notes_user_created on notes (user_id, created_at desc);
+
+-- Daily count of AI planning requests, so the cost stays bounded. user_id '*' counts all users together.
+create table if not exists ai_usage (
+  user_id  text    not null,
+  day      date    not null,
+  requests integer not null default 0 check (requests >= 0),
+  primary key (user_id, day)
+);

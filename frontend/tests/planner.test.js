@@ -112,6 +112,33 @@
     eq(P.missedSessions(plan, tasks, TODAY), []);
   });
 
+  test('planner: a limit on one day only affects that day', function () {
+    var tasks = [{ id: 'a', title: 'א', due: '2026-12-31', estHours: 10, status: 'todo', subtasks: [] }];
+    var av = { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 };
+    var plan = P.buildPlan(tasks, av, { dayLimits: { 2: 1 }, extraHours: { 2: 2 } }, '2026-12-27');
+    eq(plan.days.slice(0, 4).map(function (d) { return d.capacity; }), [3, 3, 1, 3]);
+    eq(P.buildPlan(tasks, av, { dayLimits: { 0: 0 } }, '2026-12-27').days[0].capacity, 0);
+  });
+
+  test('planner: priority tasks come first, but never after their due date', function () {
+    var tasks = [
+      { id: 'a', title: 'א', due: '2026-12-28', estHours: 2, status: 'todo', subtasks: [] },
+      { id: 'b', title: 'ב', due: '2026-12-29', estHours: 2, status: 'todo', subtasks: [] }
+    ];
+    var av = { 0: 2, 1: 2, 2: 2, 3: 0, 4: 0, 5: 0, 6: 0 };
+    var order = function (o) {
+      return P.buildPlan(tasks, av, o, '2026-12-27').days.slice(0, 2).map(function (d) { return d.sessions[0].taskId; });
+    };
+    eq(order({}), ['a', 'b']);
+    eq(order({ priorityTasks: ['b'] }), ['b', 'a']);
+  });
+
+  test('planner: skipped tasks are left out and listed', function () {
+    var tasks = [{ id: 'a', title: 'א', due: '2026-12-28', estHours: 2, status: 'todo', subtasks: [] }];
+    var plan = P.buildPlan(tasks, { 0: 3 }, { skippedTasks: ['a'] }, '2026-12-27');
+    eq(plan.totalPlanned, 0); eq(plan.skipped, [{ taskId: 'a', title: 'א' }]); eq(plan.shortfall, []);
+  });
+
   test('chat: exclude a day', function () {
     var r = C.applyCommand('בלי יום שישי', P.defaultOptions());
     ok(r.ok); eq(r.options.excludedDays, [5]);
@@ -151,7 +178,7 @@
   test('chat: mode and reset', function () {
     eq(C.applyCommand('תוכנית יומית', P.defaultOptions()).options.mode, 'day');
     var r = C.applyCommand('התחל מחדש', { mode: 'day', excludedDays: [1], maxPerDay: 2, extraHours: { 3: 1 } });
-    eq(r.options, { mode: 'day', excludedDays: [], maxPerDay: null, extraHours: {} });
+    eq(r.options, Object.assign(P.defaultOptions(), { mode: 'day' }));
   });
 
   test('chat: unknown text is not applied', function () {

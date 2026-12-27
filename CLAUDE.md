@@ -17,7 +17,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 
 - Pushing a branch deploys its environment. Root directories are `frontend` and `backend`. The backend health check is `/health` (it queries the database). Automatic deploys need the Railway GitHub App to have access to this repository. To deploy by hand: `railway service redeploy --service <name> --environment <env> --from-source --yes`.
 - Set a branch per environment by piping JSON to `railway environment edit --environment <env>`. Do not use `railway service source connect`: it changes the branch in both environments. Automatic deploys also need a deployment trigger per service and environment; list them with `railway api` (`environment { deploymentTriggers }`) and create missing ones with the `deploymentTriggerCreate` mutation.
-- Backend variables: `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `NEON_REALTIME_SECRET`, `ALLOWED_ORIGINS`, `PORT`. Frontend variables (public URLs): `AUTH_URL`, `API_URL`, `REALTIME_URL`, `PORT`.
+- Backend variables: `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `NEON_REALTIME_SECRET`, `ALLOWED_ORIGINS`, `PORT`, and optionally `NEON_AI_GATEWAY_BASE_URL`, `NEON_AI_GATEWAY_TOKEN` (secret). Frontend variables (public URLs): `AUTH_URL`, `API_URL`, `REALTIME_URL`, `PORT`.
 - A new frontend domain must be added in three places: backend `ALLOWED_ORIGINS`, Neon Auth trusted domains (`neon neon-auth domain add`), and Realtime `allowedOrigins` in `backend/neon.ts`.
 - Schema changes: run `npm run db:migrate` on the Neon `dev` branch first, and on `production` before merging into `main`.
 - GitHub Pages still serves `main`; the root `index.html` only redirects to `frontend/`.
@@ -43,6 +43,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `frontend/server.mjs`: dependency-free static server; only `index.html`, `css/`, `js/`, `data/` and `tests/` are public.
 - `frontend/js/vendor/neon-auth.js`: `@neon/auth` bundled as a classic script exposing `window.NeonAuth`. Built by `npm run build:auth` from `scripts/neon-auth-entry.mjs`; do not edit by hand.
 - `backend/src/server.ts` starts the API; `backend/src/app.ts`: the Hono routes. `GET /state` and `PUT /state` verify the Neon Auth JWT (JWKS + issuer) and only touch rows with that user's `user_id`. Validation mirrors `js/data.js` `parseImport`. CORS allows only the origins in `ALLOWED_ORIGINS` (default: `localhost:8765`).
+- `backend/src/ai-plan.ts`: AI planning, `POST /plan/chat`. Claude (default `claude-haiku-5-5`, override with `AI_MODEL`) through the Neon AI Gateway turns free Hebrew text into plan *options*; `buildPlan` in the browser still builds the schedule, and nothing is saved before approval. On only when `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` are set (`GET /state` returns `aiPlanning`); on any failure `app.js` falls back to `chat.js`. Daily limits in table `ai_usage` (`AI_DAILY_LIMIT` 20 per user, `AI_DAILY_LIMIT_TOTAL` 300). Never log request text or send names or emails to the model. `npm test` in `backend/` uses a fake model and costs nothing.
 - `backend/src/notes-live.ts` (Neon Realtime, beta): the `notesQuery(userId)` live query (`rawSql`) and `createNotesRealtime`. `app.ts` seals it at `POST /notes/live` and writes notes at `POST /notes` and `DELETE /notes/:id`, returning each write's `txid`. `NEON_REALTIME_SECRET` never goes to the browser.
 - `frontend/js/vendor/neon-realtime.js`: the `@neon/realtime/client` SDK bundled as `window.NeonRealtime` by `npm run build:realtime`; do not edit by hand. The public Realtime URL is in `js/config.js`. The live notes card in `app.js` subscribes with the sealed query and renews it 10 s before it expires.
 - `backend/scripts/realtime-proof.ts`: `npm run realtime:proof` seals the query for a throwaway user, subscribes with the client SDK, inserts and deletes a real row, and checks the subscriber sees both. Cleans up after itself.
@@ -66,11 +67,11 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - Keep planning and chat logic pure and covered by tests; keep DOM code in `app.js`.
 - When the data model changes, update `frontend/js/data.js`, `frontend/data/schema.json`, `frontend/data/README.md`, `backend/db/schema.sql` and the validation in `backend/src/app.ts` together.
 - Build DOM with `textContent`, never `innerHTML` with user data.
-- The planner is a local algorithm, not an AI model. Never commit API keys; the repo is public.
+- The schedule is built by a local algorithm; an AI model only interprets free-text change requests. When adding a plan option, update `defaultOptions`/`buildPlan` in `planner.js` and `cleanOptions`, the tool schema and `readAnswer` in `ai-plan.ts` together. Never commit API keys; the repo is public.
 
 ## Testing
 
-Open `frontend/tests/tests.html` in a browser (via a local static server if `file://` blocks scripts). All tests must pass before pushing.
+Open `frontend/tests/tests.html` in a browser (via a local static server if `file://` blocks scripts). Run `npm test` and `npm run typecheck` in `backend/`. All tests must pass before pushing.
 
 ## Branches
 

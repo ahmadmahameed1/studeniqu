@@ -10,11 +10,13 @@
     "start": "node src/server.ts",
     "dev": "node --watch --env-file=.env.local src/server.ts",
     "typecheck": "tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --skipLibCheck --allowImportingTsExtensions --types node src/server.ts",
+    "test": "node --test test/*.test.ts",
     "db:migrate": "node --env-file=.env.local db/migrate.mjs",
     "realtime:proof": "node --env-file=.env.local scripts/realtime-proof.ts",
     "neon:deploy": "neon deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@hono/node-server": "^2.1.13",
     "@neon/realtime": "^0.2.3",
     "hono": "^4.13.26",

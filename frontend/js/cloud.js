@@ -188,12 +188,24 @@
     });
   }
 
+  /* AI planning: free text in, proposed plan options out. Sends no name or email. Saves nothing. */
+  function planChat(text, options, state, todayISO) {
+    return api('POST', '/plan/chat', {
+      text: text,
+      today: todayISO,
+      options: options,
+      tasks: state.tasks,
+      availability: state.availability
+    });
+  }
+
   /* Live notes (Neon Realtime): the API seals the signed-in user's query; writes return their txid. */
   function sealNotes() { return api('POST', '/notes/live', {}); }
   function addNote(id, body) { return api('POST', '/notes', { id: id, body: body }); }
   function deleteNote(id) { return api('DELETE', '/notes/' + encodeURIComponent(id)); }
 
   S.cloud = {
+    planChat: planChat,
     sealNotes: sealNotes,
     addNote: addNote,
     deleteNote: deleteNote,
