@@ -365,6 +365,14 @@ legend { padding: 0; font-size: .92rem; color: var(--muted); }
 .syl-item summary { font-size: .85rem; font-weight: 400; color: var(--muted); min-height: 24px; }
 .syl-note { color: var(--orange-ink); font-weight: 600; }
 
+.sug { margin: 10px 0 0; }
+div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-radius: var(--radius-sm); }
+.sug h4 { margin: 0; font-size: .95rem; }
+.sug p { margin: 4px 0; }
+.sug-hours { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.sug-hours input[type="number"] { width: 90px; padding: 4px 10px; }
+.sug .task-actions { margin-top: 10px; }
+
 .task-search { margin-top: 16px; }
 .task-sort { margin-top: 12px; max-width: 320px; }
 .status-filter { margin-top: 12px; }
