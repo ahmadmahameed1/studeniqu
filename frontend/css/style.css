@@ -575,6 +575,9 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 /* Sign in / sign up and the signed-in user bar */
 .loading { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
 .user-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: .92rem; }
+/* The bell is on the left in every language, under the sign-out button. */
+.user-bar .bell { margin-inline-start: auto; margin-inline-end: 14px; }
+[dir="ltr"] .user-bar .bell { order: -1; margin-inline: 14px 4px; }
 .auth { max-width: 440px; margin: 24px auto; background-image: linear-gradient(var(--card), var(--card)), var(--grad-warm); background-origin: border-box; background-clip: padding-box, border-box; border: 2px solid transparent; }
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .auth-form { display: flex; flex-direction: column; gap: 10px; }
