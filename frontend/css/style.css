@@ -51,6 +51,7 @@
   --title-glow-strong: rgba(255, 107, 107, .4);
 
   --font-display: "Rubik", "Segoe UI", Arial, sans-serif;
+  --font-title: "Fredoka", "Rubik", "Segoe UI", Arial, sans-serif;
   --font-body: "Assistant", "Segoe UI", Arial, sans-serif;
   --radius: 18px;
   --radius-sm: 12px;
@@ -134,12 +135,12 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 /* ---------- header ---------- */
 .topbar { padding: 22px 16px 8px; max-width: 1200px; margin: 0 auto; }
 
-/* Main title: bold Rubik with a gradient in the deep "-ink" tones (each stop keeps >= 4.5:1 on --bg,
-   see --title-* and PALETTE in tests/a11y.test.js), a soft glow, an entry animation and a hover shimmer.
-   Motion only runs when the user has not asked for reduced motion. */
+/* Main title, centered: bold Fredoka (rounded; Latin and Hebrew) with a gradient in the deep "-ink" tones
+   (each stop keeps >= 4.5:1 on --bg, see --title-* and PALETTE in tests/a11y.test.js), a soft glow,
+   an entry animation and a hover shimmer. Motion only runs when the user has not asked for reduced motion. */
 .brand {
-  margin: 0; display: inline-flex; align-items: center; gap: clamp(10px, 2vw, 14px);
-  font-family: var(--font-display); font-weight: 800; line-height: 1.1;
+  margin: 0; display: flex; justify-content: center; align-items: center; gap: clamp(10px, 2vw, 14px);
+  font-family: var(--font-title); font-weight: 700; line-height: 1.1;
   font-size: clamp(2rem, 1.4rem + 3vw, 3rem); letter-spacing: clamp(.02em, .5vw, .06em);
   color: var(--text); cursor: default;
 }
@@ -169,9 +170,9 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 
 .tagline {
   margin: 6px 0 0; color: var(--muted); font-weight: 600; font-size: clamp(.95rem, .9rem + .3vw, 1.08rem);
-  display: flex; align-items: center; gap: 10px;
+  display: flex; justify-content: center; align-items: center; gap: 10px; text-align: center;
 }
-.tagline::before { /* short accent line under the logo mark */
+.tagline::before, .tagline::after { /* short accent lines on both sides */
   content: ""; width: 28px; height: 3px; border-radius: 3px; flex: none; background: var(--grad-warm);
 }
 
@@ -186,7 +187,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
 /* Windows high contrast: drop the gradient so the text keeps the system text color. */
 @media (forced-colors: active) {
   .brand-text { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; filter: none; }
-  .brand::before, .tagline::before { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .brand::before, .tagline::before, .tagline::after { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
 }
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .toolbar .btn { font-size: .92rem; padding: 7px 14px; }
