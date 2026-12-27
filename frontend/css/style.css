@@ -225,6 +225,45 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 28px; }
 .ring-label { font-size: .85rem; color: var(--muted); }
 @keyframes ring-pop { 40% { transform: scale(1.08); } }
 
+/* ---------- achievements: "ההישגים שלי" card and the celebration message ---------- */
+.achievements { margin-bottom: 18px; background: linear-gradient(160deg, var(--card) 60%, var(--sun-soft)); }
+.ach-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ach-head h2 { margin: 0; margin-inline-end: auto; }
+.ach-week { margin: 12px 0 14px; }
+.ach-week-top { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; font-weight: 600; }
+.ach-bar { height: 12px; border-radius: 999px; background: var(--chip); border: 1px solid var(--control-border); overflow: hidden; margin-top: 6px; }
+.ach-bar-fill { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--sun)); }
+[dir="rtl"] .ach-bar-fill { background: linear-gradient(270deg, var(--teal), var(--sun)); }
+.ach-bar.complete .ach-bar-fill, [dir="rtl"] .ach-bar.complete .ach-bar-fill { background: linear-gradient(90deg, var(--sun), var(--orange)); }
+.ach-week-line { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+.ach-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ach {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  padding: 10px 12px; border-radius: var(--radius-sm); border: 1px dashed var(--control-border); background: var(--card);
+}
+.ach-icon { grid-row: 1 / span 2; font-size: 1.6rem; filter: grayscale(1); opacity: .55; }
+.ach-name { font-weight: 700; }
+.ach-hint { font-size: .8rem; color: var(--muted); }
+.ach.earned { border: 1px solid var(--sun); background: var(--sun-soft); box-shadow: 0 3px 10px rgba(255, 209, 102, .35); }
+.ach.earned .ach-icon { filter: none; opacity: 1; }
+.ach.earned .ach-hint { color: var(--teal-ink); font-weight: 600; }
+
+.toast {
+  position: fixed; inset-inline: 16px; inset-block-end: 18px; margin: 0 auto; max-width: 520px; z-index: 50;
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius);
+  background: var(--grad-warm); color: var(--primary-text); font-weight: 700; box-shadow: var(--shadow-hover);
+}
+.toast:not(.show) { visibility: hidden; opacity: 0; transform: translateY(16px); pointer-events: none; }
+.toast-text { flex: 1; }
+.toast-text::before { content: '🎉 '; }
+.toast .btn { background: rgba(255, 255, 255, .7); }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { transition: opacity .3s ease, transform .3s ease, visibility .3s; }
+  .ach-bar-fill { transition: width .6s ease; }
+  .ach.new { animation: ach-pop .7s ease both; }
+}
+@keyframes ach-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+
 /* ---------- summary tiles ---------- */
 .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
 .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
