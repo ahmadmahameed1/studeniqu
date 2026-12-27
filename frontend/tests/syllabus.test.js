@@ -19,11 +19,18 @@
     eq(S.fileProblem({ name: 'a.pdf', type: 'application/pdf', size: 1000 }), '');
     eq(S.fileProblem({ name: 'A.PDF', type: '', size: 1000 }), '');
     eq(S.fileProblem({ name: 'a.docx', type: '', size: 1000 }), '');
+    eq(S.fileProblem({ name: 'a.docx', type: '', size: 9e6 }), '', 'only the text of a Word file is sent');
+    ok(/30MB/.test(S.fileProblem({ name: 'a.docx', type: '', size: 4e7 })));
     eq(S.fileProblem({ name: 'IMG_1.jpg', type: 'image/jpeg', size: 8e6 }), '', 'photos are made smaller first');
     ok(/docx/.test(S.fileProblem({ name: 'a.doc', type: 'application/msword', size: 1000 })));
     ok(/PDF, Word/.test(S.fileProblem({ name: 'a.xlsx', type: '', size: 1000 })));
     ok(/גדולה/.test(S.fileProblem({ name: 'a.png', type: 'image/png', size: 3e7 })));
     ok(/גדול/.test(S.fileProblem({ name: 'a.pdf', type: 'application/pdf', size: 4e6 })));
+  });
+
+  test('syllabus: a file that is not a Word zip is refused', function () {
+    eq(S.slimWord(new Uint8Array(0)), null);
+    eq(S.slimWord(new TextEncoder().encode('not a zip at all, just some text')), null);
   });
 
   test('syllabus: rows that need attention start unselected', function () {

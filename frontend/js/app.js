@@ -992,6 +992,16 @@
     }, function () { throw fileError(); });
   }
 
+  /* Only the text part of a Word file is sent. */
+  function slimWord(file) {
+    return file.arrayBuffer().then(function (buffer) {
+      var slim = Syl.slimWord(new Uint8Array(buffer));
+      if (!slim) throw fileError();
+      if (slim.length > Syl.MAX_FILE_BYTES) throw Object.assign(new Error('file'), { status: 413 });
+      return new Blob([slim]);
+    }, function () { throw fileError(); });
+  }
+
   function toBase64(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -1014,7 +1024,7 @@
     sylBusy(true);
     sylStatus('קורא את המסמך…');
     var ready = !file ? Promise.resolve({ text: text }) :
-      (Syl.isImage(file) ? shrinkImage(file) : Promise.resolve(file)).then(toBase64).then(function (data) { return { file: data }; });
+      (Syl.isImage(file) ? shrinkImage(file) : Syl.isWord(file) ? slimWord(file) : Promise.resolve(file)).then(toBase64).then(function (data) { return { file: data }; });
     ready.then(function (doc) {
       return Cloud.readSyllabus(doc, today());
     }).then(function (res) {

@@ -4,10 +4,13 @@
 
   var MAX_FILE_BYTES = 3 * 1024 * 1024; // same limits as backend/src/ai-import.ts
   var MAX_PHOTO_BYTES = 20 * 1024 * 1024; // a photo is made smaller in the browser before it is sent
+  var MAX_WORD_BYTES = 30 * 1024 * 1024; // only the text part of a Word file is sent, see slimWord
   var MAX_TASKS = 500;                  // same as backend/src/app.ts
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
   function isImage(file) { return /^image\//.test(file.type || '') || /\.(jpe?g|png|webp|heic)$/i.test(file.name || ''); }
+
+  function isWord(file) { return /\.docx$/i.test(file.name || ''); }
 
   /* Hebrew message for a file we can't send, or '' when it is fine. */
   function fileProblem(file) {
@@ -15,7 +18,50 @@
     if (isImage(file)) return file.size > MAX_PHOTO_BYTES ? 'התמונה גדולה מדי (עד 20MB).' : '';
     if (/\.doc$/i.test(name)) return 'קובץ Word ישן (doc). שמרו אותו כ-docx או כ-PDF.';
     if (!/\.(pdf|docx)$/i.test(name) && file.type !== 'application/pdf') return 'אפשר להעלות PDF, Word (docx) או תמונה.';
+    if (isWord(file)) return file.size > MAX_WORD_BYTES ? 'הקובץ גדול מדי (עד 30MB). אפשר להדביק את הטקסט במקום.' : '';
     return file.size > MAX_FILE_BYTES ? 'הקובץ גדול מדי (עד 3MB). אפשר להדביק את הטקסט במקום.' : '';
+  }
+
+  /*
+   * A .docx is a zip. Returns a small zip with only the document's text, copied as it is (still compressed), so
+   * pictures inside the file are not sent and don't count toward the size. null when it is not a readable Word file.
+   */
+  function slimWord(bytes) {
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var target = 'word/document.xml';
+    function name(at, length) { return String.fromCharCode.apply(null, bytes.subarray(at, at + length)); }
+    try {
+      var end = bytes.length - 22;
+      while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+      var count = view.getUint16(end + 10, true), at = view.getUint32(end + 16, true);
+      for (var i = 0; i < count; i++) {
+        if (view.getUint32(at, true) !== 0x02014b50) return null;
+        var nameLength = view.getUint16(at + 28, true);
+        if (/^word\/document\d*\.xml$/.test(name(at + 46, nameLength))) {
+          var size = view.getUint32(at + 20, true), local = view.getUint32(at + 42, true);
+          if (view.getUint16(at + 8, true) & 1) return null; // encrypted
+          var start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+          if (start + size > bytes.length) return null;
+          var head = 30 + target.length, dir = head + size, dirSize = 46 + target.length;
+          var out = new Uint8Array(dir + dirSize + 22), o = new DataView(out.buffer);
+          o.setUint32(0, 0x04034b50, true); o.setUint16(4, 20, true);
+          o.setUint32(dir, 0x02014b50, true); o.setUint16(dir + 4, 20, true); o.setUint16(dir + 6, 20, true);
+          [8, dir + 10].forEach(function (p) { // method, then checksum and both sizes
+            o.setUint16(p, view.getUint16(at + 10, true), true);
+            [0, 4, 8].forEach(function (d) { o.setUint32(p + 6 + d, view.getUint32(at + 16 + d, true), true); });
+            o.setUint16(p + 18, target.length, true);
+          });
+          for (var c = 0; c < target.length; c++) out[30 + c] = out[dir + 46 + c] = target.charCodeAt(c);
+          out.set(bytes.subarray(start, start + size), head);
+          var tail = dir + dirSize;
+          o.setUint32(tail, 0x06054b50, true); o.setUint16(tail + 8, 1, true); o.setUint16(tail + 10, 1, true);
+          o.setUint32(tail + 12, dirSize, true); o.setUint32(tail + 16, dir, true);
+          return out;
+        }
+        at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+      }
+    } catch (err) { /* cut or damaged file */ }
+    return null;
   }
 
   function errorText(status) {
@@ -88,7 +134,7 @@
   }
 
   root.Studeniqu.syllabus = {
-    isImage: isImage, fileProblem: fileProblem, errorText: errorText, reviewRows: reviewRows, noteText: noteText,
+    MAX_FILE_BYTES: MAX_FILE_BYTES, isImage: isImage, isWord: isWord, slimWord: slimWord, fileProblem: fileProblem, errorText: errorText, reviewRows: reviewRows, noteText: noteText,
     toTasks: toTasks, countText: countText, foundText: foundText, addedText: addedText
   };
 })(window);
