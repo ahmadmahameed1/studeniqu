@@ -12,13 +12,14 @@
 
   var state = emptyState();
   var user = null;           // signed-in Neon Auth user
-  var draft = null;          // {plan, options}
+  var M = window.Studeniqu.metrics;
+  var draft = null;          // {plan, options, startedAt, changes}
   var editingId = null;
 
   /* ---------- storage: the user's account in the database ---------- */
 
   function emptyState() {
-    return { tasks: [], availability: Object.assign({}, defaultAvailability), approvedPlan: null };
+    return { tasks: [], availability: Object.assign({}, defaultAvailability), approvedPlan: null, planningSessions: [] };
   }
 
   /* Data an earlier version saved in this browser, or null if there is nothing worth importing. */
@@ -29,7 +30,8 @@
       return {
         tasks: data.tasks,
         availability: Object.assign({}, defaultAvailability, data.availability || {}),
-        approvedPlan: data.approvedPlan || null
+        approvedPlan: data.approvedPlan || null,
+        planningSessions: Array.isArray(data.planningSessions) ? data.planningSessions : []
       };
     } catch (e) {
       return null;
@@ -98,6 +100,28 @@
     });
     (children || []).forEach(function (c) { if (c) node.appendChild(c); });
     return node;
+  }
+
+  /*
+   * Keyboard focus (WCAG 2.4.3). Re-rendering a list replaces its elements, which would drop focus
+   * to <body>. Controls that re-render carry data-focus="<key>"; we remember the focused key and
+   * focus the matching new element afterwards.
+   */
+  function focusedKey() {
+    var a = document.activeElement;
+    return a && a.getAttribute ? a.getAttribute('data-focus') : null;
+  }
+  function restoreFocus(key, fallbackId) {
+    var target = key && document.querySelector('[data-focus="' + key + '"]');
+    if (!target && fallbackId) target = $(fallbackId);
+    if (target) target.focus();
+  }
+  function moveFocus(id) {
+    var node = $(id);
+    if (!node) return;
+    node.focus();
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   function formatDate(iso) {
@@ -175,7 +199,7 @@
       subs.length ? el('span', { text: ' · ' + doneSubs + '/' + subs.length + ' תתי-משימות' }) : null
     ]);
 
-    var status = el('select', { 'aria-label': 'סטטוס', onchange: function (e) {
+    var status = el('select', { 'aria-label': 'סטטוס המשימה ' + task.title, 'data-focus': 'status-' + task.id, onchange: function (e) {
       task.status = e.target.value; save(); render();
     } });
     Object.keys(STATUS).forEach(function (k) {
@@ -186,42 +210,48 @@
 
     var actions = el('div', { class: 'task-actions' }, [
       status,
-      el('button', { type: 'button', class: 'btn small', text: 'עריכה', onclick: function () { startEdit(task); } }),
-      el('button', { type: 'button', class: 'btn small danger', text: 'מחיקה', onclick: function () {
-        if (!confirm('למחוק את "' + task.title + '"?')) return;
-        state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
-        if (editingId === task.id) resetForm();
-        save(); render();
-      } })
+      el('button', { type: 'button', class: 'btn small', text: 'עריכה', 'aria-label': 'עריכת המשימה ' + task.title,
+        'data-focus': 'edit-' + task.id, onclick: function () { startEdit(task); } }),
+      el('button', { type: 'button', class: 'btn small danger', text: 'מחיקה', 'aria-label': 'מחיקת המשימה ' + task.title,
+        onclick: function () {
+          if (!confirm('למחוק את "' + task.title + '"?')) return;
+          state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
+          if (editingId === task.id) resetForm();
+          save(); render();
+          moveFocus('tasks-title'); // the task is gone; continue from the list heading
+        } })
     ]);
 
-    var subList = el('ul', { class: 'subtasks' });
+    var subList = el('ul', { class: 'subtasks', 'aria-label': 'תתי-משימות של ' + task.title });
     subs.forEach(function (s, i) {
-      var cb = el('input', { type: 'checkbox', 'aria-label': s.title, onchange: function (e) {
+      var cb = el('input', { type: 'checkbox', 'aria-label': s.title, 'data-focus': 'sub-' + task.id + '-' + i, onchange: function (e) {
         s.done = e.target.checked; save(); render();
       } });
       cb.checked = !!s.done;
       subList.appendChild(el('li', { class: s.done ? 'done' : '' }, [
         cb,
-        el('span', { text: s.title }),
-        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת תת-משימה', onclick: function () {
+        el('span', { text: s.title, 'aria-hidden': 'true' }), // the checkbox already reads the title
+        el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': 'מחיקת תת-המשימה ' + s.title, onclick: function () {
           subs.splice(i, 1); save(); render();
+          restoreFocus('subinput-' + task.id, 'tasks-title');
         } })
       ]));
     });
 
-    var subInput = el('input', { placeholder: 'תת-משימה חדשה', maxlength: '120', 'aria-label': 'תת-משימה חדשה' });
+    var subInput = el('input', { placeholder: 'תת-משימה חדשה', maxlength: '120', 'aria-label': 'תת-משימה חדשה עבור ' + task.title,
+      'data-focus': 'subinput-' + task.id });
     var subForm = el('form', { class: 'sub-form', onsubmit: function (e) {
       e.preventDefault();
       var v = subInput.value.trim();
       if (!v) return;
       task.subtasks = subs.concat([{ title: v, done: false }]);
       save(); render();
-    } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: 'הוספה' })]);
+    } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: 'הוספה', 'aria-label': 'הוספת תת-משימה ל' + task.title,
+      'data-focus': 'subadd-' + task.id })]);
 
     return el('li', { class: 'task' + (overdue ? ' overdue' : '') + (task.status === 'done' ? ' done' : '') }, [
       el('div', { class: 'task-head' }, [
-        el('div', null, [el('div', { class: 'task-title', text: task.title }), meta]),
+        el('div', null, [el('h3', { class: 'task-title', text: task.title }), meta]),
         actions
       ]),
       subList,
@@ -231,9 +261,13 @@
 
   function renderTasks() {
     var list = $('task-list');
+    var key = list.contains(document.activeElement) ? focusedKey() : null;
     list.textContent = '';
-    sortedTasks().forEach(function (t) { list.appendChild(renderTask(t)); });
+    var shown = window.Studeniqu.search.filterTasks(sortedTasks(), $('task-search').value);
+    shown.forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
+    $('task-no-results').hidden = !(state.tasks.length > 0 && shown.length === 0);
+    if (key) restoreFocus(key, 'tasks-title');
   }
 
   /* ---------- availability ---------- */
@@ -319,7 +353,14 @@
   function propose(options, intro) {
     var opts = options || Object.assign(P.defaultOptions(), { mode: currentMode() });
     var plan = P.buildPlan(state.tasks, state.availability, opts, today());
-    draft = { plan: plan, options: opts };
+    // A chat change (options given) keeps measuring the same planning session; a new proposal starts a new one.
+    var prev = options && draft ? draft : null;
+    draft = {
+      plan: plan,
+      options: opts,
+      startedAt: prev ? prev.startedAt : Date.now(),
+      changes: prev ? prev.changes + 1 : 0
+    };
     $('draft').hidden = false;
     renderDraftNotes(plan);
     renderDays($('draft-days'), plan);
@@ -335,25 +376,113 @@
     if (!draft) return;
     var text = $('chat-input').value.trim();
     if (!text) return;
-    addMsg(text, 'user');
+    var spoken = voiceText !== null;
+    hideVoiceConfirm();
+    addMsg((spoken ? '(בדיבור) ' : '') + text, 'user');
     $('chat-input').value = '';
     var res = Chat.applyCommand(text, draft.options);
     addMsg(res.reply, 'bot');
-    if (res.ok) propose(res.options);
+    if (res.ok) {
+      propose(res.options); // focus stays in the chat input
+      addMsg('השינוי מוצג בהצעה למעלה ועדיין לא נשמר. כדי לשמור אותו לחצו "אישור ושמירה", או בקשו שינוי נוסף.', 'bot');
+      $('approve-btn').classList.add('attention');
+    }
   }
+
+  /* ---------- voice input (Web Speech API) ---------- */
+
+  var Voice = window.Studeniqu.voice;
+  var recognizer = null;
+  var voiceText = null;  // the last recognized text waiting for the student's confirmation, or null
+
+  function voiceStatus(text) {
+    $('voice-status').textContent = text;
+    $('voice-status').hidden = !text;
+  }
+
+  function hideVoiceConfirm() {
+    voiceText = null;
+    $('voice-confirm').hidden = true;
+  }
+
+  function resetVoice() {
+    if (recognizer) recognizer.stop();
+    hideVoiceConfirm();
+    voiceStatus('');
+  }
+
+  function setupVoice() {
+    if (!Voice.isSupported(window)) {
+      voiceStatus('לבקשות בדיבור פתחו את האתר ב-Chrome או ב-Edge. בדפדפן הזה אפשר להקליד.');
+      return;
+    }
+    $('voice-btn').hidden = false;
+    recognizer = Voice.createRecognizer(window, {
+      onState: function (s) {
+        var on = s === 'listening';
+        $('voice-btn').setAttribute('aria-pressed', on ? 'true' : 'false');
+        $('voice-label').textContent = on ? 'עצירה' : 'דיבור';
+        if (on) voiceStatus('מקשיב… דברו בעברית, למשל "בלי יום שישי".');
+      },
+      onInterim: function (text) { voiceStatus(text ? 'שומע: ' + text : ''); },
+      onFinal: function (text) {
+        voiceStatus('');
+        voiceText = text;
+        $('chat-input').value = text;
+        $('voice-heard').textContent = '"' + text + '"';
+        $('voice-confirm').hidden = false;
+        $('voice-send').focus();
+      },
+      onError: function (msg) { voiceStatus(msg); }
+    });
+  }
+
+  $('voice-btn').addEventListener('click', function () {
+    if (!recognizer || !draft) return;
+    if (recognizer.listening()) { recognizer.stop(); return; }
+    hideVoiceConfirm();
+    recognizer.start();
+  });
+  $('voice-send').addEventListener('click', function () {
+    if (typeof $('chat-form').requestSubmit === 'function') $('chat-form').requestSubmit();
+    else onChat({ preventDefault: function () {} });
+  });
+  $('voice-retry').addEventListener('click', function () {
+    hideVoiceConfirm();
+    $('chat-input').value = '';
+    if (recognizer) recognizer.start();
+  });
+  $('voice-cancel').addEventListener('click', function () {
+    hideVoiceConfirm();
+    $('chat-input').value = '';
+    voiceStatus('הבקשה בוטלה. התוכנית לא השתנתה.');
+  });
 
   function approve() {
     if (!draft) return;
-    state.approvedPlan = Object.assign({}, draft.plan, { approvedAt: new Date().toISOString() });
+    resetVoice();
+    $('approve-btn').classList.remove('attention');
+    var now = Date.now();
+    state.approvedPlan = Object.assign({}, draft.plan, { approvedAt: new Date(now).toISOString() });
+    state.planningSessions = (state.planningSessions || []).concat([{
+      approvedAt: new Date(now).toISOString(),
+      mode: draft.options.mode,
+      seconds: M.durationSeconds(draft.startedAt, now),
+      changes: draft.changes
+    }]).slice(-200);
     draft = null;
     $('draft').hidden = true;
     save();
     render();
+    moveFocus('approved-title');
   }
 
   function reject() {
+    resetVoice();
+    $('approve-btn').classList.remove('attention');
     draft = null;
     $('draft').hidden = true;
+    moveFocus('propose-btn');
   }
 
   function renderApproved() {
@@ -363,6 +492,9 @@
     var at = new Date(plan.approvedAt);
     $('approved-meta').textContent = '(' + (plan.mode === 'day' ? 'יומית' : 'שבועית') + ', אושרה ' +
       at.getDate() + '.' + (at.getMonth() + 1) + ')';
+    var timing = M.summaryText(state.planningSessions);
+    $('planning-time').textContent = timing;
+    $('planning-time').hidden = !timing;
     renderDays($('approved-days'), plan);
   }
 
@@ -381,6 +513,19 @@
     $('stat-today').textContent = open.filter(function (t) { return t.due === t0; }).length;
     $('stat-overdue').textContent = open.filter(function (t) { return P.isOverdue(t, t0); }).length;
     $('stat-hours').textContent = state.approvedPlan ? state.approvedPlan.totalPlanned : 0;
+    renderMotivation(t0);
+  }
+
+  /* Motivation card: today's quote and how many tasks are done. */
+  function renderMotivation(t0) {
+    var M = window.Studeniqu.motivation;
+    var p = M.progress(state.tasks);
+    $('motivation-quote').textContent = M.quoteFor(t0);
+    $('motivation-line').textContent = p.line;
+    $('motivation-percent').textContent = p.percent + '%';
+    $('motivation-count').textContent = p.done + ' מתוך ' + p.total + ' משימות הושלמו';
+    $('motivation-ring').style.setProperty('--pct', p.percent);
+    $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
 
   /* Experimental charts: shown/hidden and table view are per-browser preferences. */
@@ -417,12 +562,14 @@
 
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
+  $('task-search').addEventListener('input', renderTasks);
   $('propose-btn').addEventListener('click', function () {
     propose(null, 'זו ההצעה שלי לפי המועדים והזמינות שלך. אפשר לבקש שינוי כאן.\n' + Chat.HELP);
+    moveFocus('draft-title');
   });
   $('replan-btn').addEventListener('click', function () {
     propose(null, 'הכנתי הצעה לתכנון מחדש מהיום, לפי מה שנשאר. היא תחליף את התוכנית הקודמת רק אם תאשר/י.');
-    $('draft').scrollIntoView({ behavior: 'smooth' });
+    moveFocus('draft-title');
   });
   $('chat-form').addEventListener('submit', onChat);
   $('approve-btn').addEventListener('click', approve);
@@ -573,18 +720,46 @@
     $('auth-error').hidden = !text;
   }
 
+  function authInfo(text) {
+    $('auth-info').textContent = text;
+    $('auth-info').hidden = !text;
+  }
+
+  /* signin, signup, forgot (ask for a code by email), reset (enter the code and a new password). */
+  var AUTH_MODES = {
+    signin: { title: 'התחברות', submit: 'התחברות' },
+    signup: { title: 'הרשמה', submit: 'יצירת חשבון' },
+    forgot: { title: 'שחזור סיסמה', submit: 'שליחת קוד למייל' },
+    reset: { title: 'בחירת סיסמה חדשה', submit: 'שמירת הסיסמה והתחברות' }
+  };
+
   function setAuthMode(mode) {
     authMode = mode;
-    var signup = mode === 'signup';
-    $('auth-title').textContent = signup ? 'הרשמה' : 'התחברות';
-    $('auth-submit').textContent = signup ? 'יצירת חשבון' : 'התחברות';
+    var signup = mode === 'signup', reset = mode === 'reset';
+    var recovery = reset || mode === 'forgot';
+    $('auth-title').textContent = AUTH_MODES[mode].title;
+    $('auth-submit').textContent = AUTH_MODES[mode].submit;
+    $('auth-tabs').hidden = recovery;
     $('name-field').hidden = !signup;
-    $('auth-password').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+    // A hidden required field would silently block the form, so "required" follows the mode.
+    $('code-field').hidden = !reset;
+    $('auth-code').required = reset;
+    $('password-field').hidden = mode === 'forgot';
+    $('auth-password').required = mode !== 'forgot';
+    $('auth-password').value = '';
+    $('auth-code').value = '';
+    $('password-label').textContent = reset ? 'סיסמה חדשה (לפחות 8 תווים)' : 'סיסמה';
+    $('auth-password').setAttribute('autocomplete', mode === 'signin' ? 'current-password' : 'new-password');
+    $('auth-email').readOnly = reset; // the code belongs to this address
+    $('forgot-btn').hidden = mode !== 'signin';
+    $('resend-btn').hidden = !reset;
+    $('back-btn').hidden = !recovery;
     $('tab-signin').className = 'btn small' + (signup ? '' : ' primary');
     $('tab-signup').className = 'btn small' + (signup ? ' primary' : '');
     $('tab-signin').setAttribute('aria-selected', String(!signup));
     $('tab-signup').setAttribute('aria-selected', String(signup));
     authError('');
+    authInfo('');
   }
 
   function enterApp(u) {
@@ -598,7 +773,8 @@
       state = migrate ? local : remote.saved ? {
         tasks: remote.tasks,
         availability: Object.assign({}, defaultAvailability, remote.availability || {}),
-        approvedPlan: remote.approvedPlan || null
+        approvedPlan: remote.approvedPlan || null,
+        planningSessions: remote.planningSessions || []
       } : emptyState();
       draft = null;
       $('draft').hidden = true;
@@ -613,35 +789,75 @@
         clearLocalAfterSave = true;
         save();
       }
-    }, function () {
+    }, function (err) {
       user = null;
       show('auth');
-      authError('לא הצלחנו לטעון את הנתונים מהשרת. נסו שוב.');
+      authError(Cloud.loadMessage(err));
+      if (window.console) console.warn('STUDENIQU load failed:', err && (err.code || err.status || err.message));
     });
   }
 
   $('tab-signin').addEventListener('click', function () { setAuthMode('signin'); });
   $('tab-signup').addEventListener('click', function () { setAuthMode('signup'); });
 
+  $('forgot-btn').addEventListener('click', function () { setAuthMode('forgot'); $('auth-email').focus(); });
+  $('back-btn').addEventListener('click', function () { setAuthMode('signin'); $('auth-email').focus(); });
+
+  function authBusy(busy) {
+    ['auth-submit', 'resend-btn', 'back-btn'].forEach(function (id) { $(id).disabled = busy; });
+  }
+
+  function sendResetCode(email) {
+    return Cloud.requestPasswordReset(email).then(function () {
+      setAuthMode('reset');
+      authInfo('אם יש חשבון עם האימייל הזה, שלחנו אליו קוד. בדקו גם בתיקיית הספאם. ' +
+        'לא הגיע קוד? ייתכן שעוד לא נרשמתם באתר הזה: חזרו ובחרו "הרשמה".');
+      $('auth-code').focus();
+    });
+  }
+
+  function signedIn(u) {
+    if (!u) {
+      authError('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.');
+      return;
+    }
+    $('auth-form').reset();
+    setAuthMode('signin');
+    return enterApp(u);
+  }
+
+  function runAuth(action) {
+    authError('');
+    authBusy(true);
+    action().catch(function (err) {
+      authError(Cloud.authMessage(err));
+    }).then(function () {
+      authBusy(false);
+    });
+  }
+
+  $('resend-btn').addEventListener('click', function () {
+    runAuth(function () { return sendResetCode($('auth-email').value.trim()); });
+  });
+
   $('auth-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var email = $('auth-email').value.trim();
     var password = $('auth-password').value;
     var name = $('auth-name').value.trim() || email.split('@')[0];
-    authError('');
-    $('auth-submit').disabled = true;
-    var attempt = authMode === 'signup' ? Cloud.signUp(name, email, password) : Cloud.signIn(email, password);
-    attempt.then(function (u) {
-      if (!u) {
-        authError('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.');
-        return;
-      }
-      $('auth-form').reset();
-      return enterApp(u);
-    }).catch(function (err) {
-      authError(Cloud.authMessage(err));
-    }).then(function () {
-      $('auth-submit').disabled = false;
+    var code = $('auth-code').value.replace(/\s/g, '');
+    runAuth(function () {
+      if (authMode === 'forgot') return sendResetCode(email);
+      if (authMode === 'signup') return Cloud.signUp(name, email, password).then(signedIn);
+      if (authMode === 'signin') return Cloud.signIn(email, password).then(signedIn);
+      return Cloud.resetPassword(email, code, password).then(function () {
+        // From here the new password is saved, so a failed sign-in must not look like a failed reset.
+        return Cloud.signIn(email, password).then(signedIn, function (err) {
+          setAuthMode('signin');
+          authInfo('הסיסמה הוחלפה. התחברו עם הסיסמה החדשה.');
+          authError(Cloud.authMessage(err));
+        });
+      });
     });
   });
 
@@ -672,5 +888,6 @@
     });
   }
 
+  setupVoice();
   start();
 })();

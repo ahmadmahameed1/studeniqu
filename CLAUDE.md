@@ -27,14 +27,18 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `README.md`: project overview and how to run (Hebrew, RTL).
 - `docs/SPEC.md`: product spec (1 Nov 2026, Hebrew, RTL), the source of truth for scope and decisions.
 - `docs/PLAN.md`: implementation plan for the current version.
-- `frontend/index.html`, `css/style.css`: UI (Hebrew, RTL, light and dark).
+- `frontend/index.html`, `css/style.css`: UI (Hebrew, RTL, light and dark). Warm palette tokens in `:root` (orange `#FF8A4C`, peach, coral, sun, teal, lilac); text on light surfaces uses the darker `--*-ink` tokens to keep 4.5:1 contrast, and buttons on bright fills use dark text (`--primary-text`). Fonts: Rubik (headings) and Assistant (body) from Google Fonts.
 - `frontend/js/planner.js`: pure planning functions (`buildPlan`, `missedSessions`, date helpers). No DOM access.
 - `frontend/js/chat.js`: pure Hebrew command parser (`applyCommand`) that returns new plan options. No DOM access.
+- `frontend/js/voice.js` (experimental Voice Agent): Web Speech API wrapper (`createRecognizer`, `he-IL`) and pure `normalizeSpeech`, which turns spoken Hebrew number words into digits before "שעה/שעות" so `chat.js` understands them. No DOM access. `app.js` shows the recognized text and sends it to the chat only after the student confirms; the plan is still saved only on "אישור ושמירה". Works in Chrome and Edge (audio is processed by the browser vendor's speech service); other browsers fall back to typing.
+- `frontend/js/motivation.js`: pure `quoteFor(date)` (one Hebrew quote per calendar day, cycling through `QUOTES`) and `progress(tasks)` for the dashboard motivation card; `app.js` renders it in `renderMotivation`. Tested in `tests/motivation.test.js`.
 - `frontend/js/data.js`: pure data functions (`fromSample`, `toExport`, `parseImport`). Imports are validated against the shape in `data/schema.json`.
+- `frontend/js/search.js`: pure `filterTasks(tasks, query)`: case-insensitive substring match on task title or course. The search box only filters the task list; it is not saved and does not affect the summary or the plan.
+- `frontend/js/metrics.js`: pure planning-time helpers for the success metric (`durationSeconds`, `formatDuration`, `planningStats`, `summaryText`, `savingsPercent`). A session runs from "propose plan" to "approve"; chat changes do not restart it, rejected drafts are not recorded. Records live in `state.planningSessions` (the last 200), are saved in `student_settings.planning_sessions`, and are part of export/import.
 - `frontend/data/`: `sample-data.js` (sample student data, dates relative to today), `schema.json` (export/import format), `README.md` (data model in Hebrew). Keep all three in sync when the data model changes.
 - `frontend/js/charts.js` (experimental): pure `chartData` plus inline-SVG rendering with a table view. Single-series bars in `--series-1`; text uses text colors, not the series color. Show/table preferences in `localStorage` key `studeniqu.chartsPrefs`.
 - `frontend/js/app.js`: state, sign-in screen, debounced saving to the API, and rendering. The old `localStorage` key `studeniqu.v1` is only read once after sign-in, to offer moving that data into the account.
-- `frontend/js/cloud.js`: Neon Auth client (`signIn`, `signUp`, `signOut`, `currentUser`) and API calls (`loadState`, `saveState`) with a cached short-lived JWT. Pure helpers `authMessage` and `tokenExpiry` are tested.
+- `frontend/js/cloud.js`: Neon Auth client (`signIn`, `signUp`, `signOut`, `currentUser`, and password reset by emailed code: `requestPasswordReset`, `resetPassword`) and API calls (`loadState`, `saveState`) with a cached short-lived JWT. Pure helpers `authMessage` and `tokenExpiry` are tested.
 - `frontend/js/config.js`: public production URLs (not secrets). On Railway, `frontend/server.mjs` serves this path from the environment's variables instead.
 - `frontend/server.mjs`: dependency-free static server; only `index.html`, `css/`, `js/`, `data/` and `tests/` are public.
 - `frontend/js/vendor/neon-auth.js`: `@neon/auth` bundled as a classic script exposing `window.NeonAuth`. Built by `npm run build:auth` from `scripts/neon-auth-entry.mjs`; do not edit by hand.
@@ -44,7 +48,16 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `backend/scripts/realtime-proof.ts`: `npm run realtime:proof` seals the query for a throwaway user, subscribes with the client SDK, inserts and deletes a real row, and checks the subscriber sees both. Cleans up after itself.
 - `backend/db/schema.sql` + `backend/db/migrate.mjs`: tables `tasks`, `student_settings` and `notes` (primary key `id`, no row-level security, as Realtime requires). `npm run db:migrate` applies the schema over HTTPS (port 5432 is blocked on the dev machine).
 - `backend/neon.ts`: declares `auth: true`, the private Object Storage bucket `documents` (for future document import; unused so far) and Realtime. Apply to the checked-out Neon branch with `npm run neon:deploy`.
-- `frontend/tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers.
+- `frontend/tests/tests.html` + `tests/planner.test.js`: browser tests for planner, chat, data, charts and cloud helpers; `tests/voice.test.js` (voice, with a fake SpeechRecognition) registers into `window.STUDENIQU_EXTRA_TESTS`, which `planner.test.js` runs.
+- `frontend/tests/a11y.js` + `tests/a11y.test.js`: accessibility helpers (contrast ratio, accessible name, automatic audit) and tests that load `index.html` in an iframe with a fake signed-in user (need a local static server; on `file://` they report "skipped").
+
+## Accessibility (WCAG 2.2 AA)
+
+- Every control needs an accessible name; per-task controls include the task title (`'מחיקת המשימה ' + task.title`).
+- Controls that re-render get `data-focus="<stable key>"` so `renderTasks` can restore focus. After an action that removes or hides the focused element, move focus with `moveFocus(id)`.
+- Never remove the focus outline without a `:focus-visible` replacement. Use `--focus` for rings and `--control-border` for form controls; text colors must stay >= 4.5:1 and UI parts >= 3:1 in light and dark. When a color changes, update `PALETTE` in `tests/a11y.test.js`.
+- Charts are `role="img"` with an `aria-label` that lists every value; nothing focusable inside them.
+- Use logical CSS properties (`inset-inline-start`, `padding-inline-start`) to keep RTL working.
 
 ## Code conventions
 

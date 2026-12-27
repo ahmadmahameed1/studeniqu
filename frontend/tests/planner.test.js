@@ -119,6 +119,23 @@
     eq(C.applyCommand('בלי יום ו׳', P.defaultOptions()).options.excludedDays, [5]);
   });
 
+  test('chat: several days in one request', function () {
+    var r = C.applyCommand('בלי שישי ושבת', P.defaultOptions());
+    ok(r.ok); eq(r.options.excludedDays, [5, 6]);
+    eq(r.reply, 'הוצאתי את הימים שישי ושבת מהתוכנית.');
+    eq(C.applyCommand('בלי סוף שבוע', P.defaultOptions()).options.excludedDays, [5, 6]);
+    eq(C.applyCommand('ללא סופ״ש', P.defaultOptions()).options.excludedDays, [5, 6]);
+    eq(C.applyCommand('בלי ראשון, שני ורביעי', P.defaultOptions()).options.excludedDays, [0, 1, 3]);
+    eq(C.applyCommand('בלי יום שישי', P.defaultOptions()).reply, 'הוצאתי את יום שישי מהתוכנית.', 'single-day reply unchanged');
+    var add = C.applyCommand('הוסף 2 שעות בשני ורביעי', Object.assign(P.defaultOptions(), { excludedDays: [3] }));
+    ok(add.ok); eq(add.options.extraHours, { 1: 2, 3: 2 }); eq(add.options.excludedDays, []);
+    eq(add.reply, 'הוספתי 2 שעות בכל אחד מהימים שני ורביעי לתוכנית הזאת. הזמינות הקבועה שלך לא השתנתה.');
+    eq(C.applyCommand('הוסף 2 שעות ביום חמישי', P.defaultOptions()).reply,
+      'הוספתי 2 שעות ביום חמישי לתוכנית הזאת. הזמינות הקבועה שלך לא השתנתה.', 'single-day add reply unchanged');
+    eq(C.applyCommand('מקסימום 3 שעות ביום', P.defaultOptions()).options.maxPerDay, 3, 'max per day still works');
+    eq(C.applyCommand('תוכנית שבועית', P.defaultOptions()).options.excludedDays, [], 'שבועית is not סוף שבוע');
+  });
+
   test('chat: max hours per day', function () {
     var r = C.applyCommand('מקסימום 3 שעות ביום', P.defaultOptions());
     ok(r.ok); eq(r.options.maxPerDay, 3);
@@ -221,6 +238,98 @@
     eq(c.hoursByDay, []);
   });
 
+  var S = window.Studeniqu.search;
+  var SEARCH_TASKS = [
+    task('Exercise 3', TODAY, 2, { title: 'תרגיל 3', course: 'מבני נתונים' }),
+    task('essay', TODAY, 3, { title: 'Final Essay', course: 'English B' }),
+    task('lab', TODAY, 1, { title: 'דו"ח מעבדה', course: '' })
+  ];
+  function titles(list) { return list.map(function (t) { return t.title; }); }
+
+  test('search: empty query returns all tasks', function () {
+    eq(titles(S.filterTasks(SEARCH_TASKS, '')), ['תרגיל 3', 'Final Essay', 'דו"ח מעבדה']);
+    eq(titles(S.filterTasks(SEARCH_TASKS, '   ')), ['תרגיל 3', 'Final Essay', 'דו"ח מעבדה']);
+  });
+
+  test('search: matches part of the task title', function () {
+    eq(titles(S.filterTasks(SEARCH_TASKS, 'תרגיל')), ['תרגיל 3']);
+    eq(titles(S.filterTasks(SEARCH_TASKS, 'מעבדה')), ['דו"ח מעבדה']);
+  });
+
+  test('search: matches part of the course name', function () {
+    eq(titles(S.filterTasks(SEARCH_TASKS, 'נתונים')), ['תרגיל 3']);
+  });
+
+  test('search: ignores letter case and surrounding spaces', function () {
+    eq(titles(S.filterTasks(SEARCH_TASKS, '  english ')), ['Final Essay']);
+    eq(titles(S.filterTasks(SEARCH_TASKS, 'ESSAY')), ['Final Essay']);
+  });
+
+  test('search: no match returns an empty list and keeps the input unchanged', function () {
+    eq(S.filterTasks(SEARCH_TASKS, 'פיזיקה'), []);
+    eq(SEARCH_TASKS.length, 3);
+  });
+
+  var M = window.Studeniqu.metrics;
+
+  test('metrics: duration in whole seconds, never negative', function () {
+    eq(M.durationSeconds(1000, 86400), 85);
+    eq(M.durationSeconds(1000, 1400), 0);
+    eq(M.durationSeconds(5000, 1000), 0);
+  });
+
+  test('metrics: duration format', function () {
+    eq(M.formatDuration(0), '0 שנ׳');
+    eq(M.formatDuration(40), '40 שנ׳');
+    eq(M.formatDuration(60), '1 דק׳');
+    eq(M.formatDuration(85), '1 דק׳ 25 שנ׳');
+    eq(M.formatDuration(3720), '1 שע׳ 2 דק׳');
+    eq(M.formatDuration(3600), '1 שע׳');
+  });
+
+  test('metrics: stats and summary line', function () {
+    eq(M.planningStats([]), null);
+    eq(M.summaryText(undefined), '');
+    var one = [{ seconds: 85, changes: 2 }];
+    eq(M.summaryText(one), 'זמן התכנון: 1 דק׳ 25 שנ׳ (2 שינויים בצ׳אט)');
+    var three = [{ seconds: 60, changes: 0 }, { seconds: 90, changes: 1 }, { seconds: 30, changes: 0 }];
+    var st = M.planningStats(three);
+    eq(st.count, 3);
+    eq(st.average, 60);
+    eq(st.last.seconds, 30);
+    eq(M.summaryText(three), 'זמן התכנון: 30 שנ׳ (בלי שינויים בצ׳אט) · ממוצע: 1 דק׳ ב-3 תוכניות');
+    eq(M.summaryText([{ seconds: 10, changes: 1 }]), 'זמן התכנון: 10 שנ׳ (שינוי אחד בצ׳אט)');
+  });
+
+  test('metrics: savings percent follows the spec formula', function () {
+    eq(M.savingsPercent(600, 360), 40);
+    eq(M.savingsPercent(300, 200), 33.3);
+    eq(M.savingsPercent(300, 450), -50);
+    eq(M.savingsPercent(0, 100), null);
+    eq(M.savingsPercent(null, 100), null);
+  });
+
+  test('metrics: planning sessions survive export and import', function () {
+    var s = D.fromSample(SAMPLE, TODAY);
+    eq(s.planningSessions, []);
+    s.planningSessions = [{ approvedAt: '2026-11-29T10:00:00.000Z', mode: 'week', seconds: 85, changes: 2 }];
+    eq(D.parseImport(D.toExport(s)).planningSessions, s.planningSessions);
+  });
+
+  test('metrics: import keeps valid sessions only and accepts older files', function () {
+    var base = { app: 'studeniqu', version: 1, tasks: [] };
+    eq(D.parseImport(base).planningSessions, []);
+    var r = D.parseImport(Object.assign({}, base, { planningSessions: [
+      { seconds: 70.4, mode: 'day', changes: 1, approvedAt: 'x' },
+      { seconds: -5 }, { seconds: 'abc' }, null, { seconds: 999999 },
+      { seconds: 30, mode: 'other', changes: -2 }
+    ] }));
+    eq(r.planningSessions, [
+      { approvedAt: 'x', mode: 'day', seconds: 70, changes: 1 },
+      { approvedAt: '', mode: 'week', seconds: 30, changes: 0 }
+    ]);
+  });
+
   test('cloud: Hebrew messages for sign-in errors', function () {
     var C = window.Studeniqu.cloud;
     eq(C.authMessage({ code: 'INVALID_EMAIL_OR_PASSWORD' }), 'האימייל או הסיסמה שגויים.');
@@ -228,6 +337,43 @@
     eq(C.authMessage({ status: 429 }), 'יותר מדי ניסיונות. נסו שוב בעוד דקה.');
     eq(C.authMessage(new TypeError('Failed to fetch')), 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.');
     eq(C.authMessage(null), 'הפעולה נכשלה. נסו שוב.');
+  });
+
+  test('cloud: validation and unknown sign-up errors say why', function () {
+    var C = window.Studeniqu.cloud;
+    eq(C.authMessage({ code: 'VALIDATION_ERROR', message: '[body.email] Invalid email address' }), 'כתובת האימייל אינה תקינה.');
+    ok(/סיסמה/.test(C.authMessage({ code: 'VALIDATION_ERROR', message: '[body.password] Too small' })));
+    ok(/השם, האימייל והסיסמה/.test(C.authMessage({ error: { code: 'VALIDATION_ERROR', message: '[body.name] Invalid input' } })));
+    ok(/דליפות/.test(C.authMessage({ code: 'PASSWORD_COMPROMISED' })));
+    eq(C.authMessage({ code: 'SOMETHING_NEW', status: 400 }), 'הפעולה נכשלה (SOMETHING_NEW). נסו שוב.');
+    eq(C.authMessage({ message: 'Sign up is disabled' }), 'הפעולה נכשלה (Sign up is disabled). נסו שוב.');
+    eq(C.authMessage({ code: 'invalid_credentials' }), 'האימייל או הסיסמה שגויים.', 'Neon client lowercase code');
+    eq(C.authMessage({ code: 'user_already_exists' }), 'כבר קיים חשבון עם האימייל הזה. אפשר להתחבר.');
+    eq(C.authMessage({ code: 'weak_password' }), 'הסיסמה קצרה מדי (לפחות 8 תווים).');
+  });
+
+  test('cloud: password reset sends the email, then the code and the new password', function () {
+    var C = window.Studeniqu.cloud, real = window.NeonAuth, calls = [];
+    function fake(name) { return function (body) { calls.push([name, body]); return Promise.resolve({ data: { success: true } }); }; }
+    window.NeonAuth = { createAuthClient: function () { return { emailOtp: { requestPasswordReset: fake('request'), resetPassword: fake('reset') } }; } };
+    try {
+      C.requestPasswordReset('a@example.com');
+      C.resetPassword('a@example.com', '123456', 'new-password');
+    } finally { window.NeonAuth = real; }
+    eq(calls, [['request', { email: 'a@example.com' }], ['reset', { email: 'a@example.com', otp: '123456', password: 'new-password' }]]);
+    ok(/הקוד שגוי/.test(C.authMessage({ code: 'INVALID_OTP' })));
+    ok(/הקוד שגוי/.test(C.authMessage({ code: 'validation_failed', message: 'Invalid OTP', status: 400 })), 'as the Neon client reports it');
+    ok(/^תוקף הקוד פג/.test(C.authMessage({ code: 'validation_failed', message: 'OTP expired' })));
+    ok(/קוד חדש/.test(C.authMessage({ code: 'TOO_MANY_ATTEMPTS' })));
+  });
+
+  test('cloud: load failures name the step that failed', function () {
+    var C = window.Studeniqu.cloud;
+    ok(/NO_TOKEN/.test(C.loadMessage({ code: 'NO_TOKEN', message: 'no token' })));
+    ok(/CORS/.test(C.loadMessage(new TypeError('Failed to fetch'))));
+    ok(/API 401/.test(C.loadMessage({ status: 401 })));
+    ok(/API 500/.test(C.loadMessage({ status: 500 })));
+    ok(/^לא הצלחנו לטעון/.test(C.loadMessage(null)));
   });
 
   test('cloud: token expiry is read from the JWT', function () {
@@ -257,6 +403,8 @@
       function (e) { results.push({ name: name, ok: false, err: e.message }); })
       .then(function () { window.fetch = realFetch; });
   }
+
+  (window.STUDENIQU_EXTRA_TESTS || []).forEach(function (t) { test(t.name, t.fn); });
 
   cloudLoadsWithToken().then(function () {
     var failed = results.filter(function (r) { return !r.ok; }).length;
