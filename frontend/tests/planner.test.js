@@ -352,6 +352,21 @@
     eq(C.authMessage({ code: 'weak_password' }), 'הסיסמה קצרה מדי (לפחות 8 תווים).');
   });
 
+  test('cloud: password reset sends the email, then the code and the new password', function () {
+    var C = window.Studeniqu.cloud, real = window.NeonAuth, calls = [];
+    function fake(name) { return function (body) { calls.push([name, body]); return Promise.resolve({ data: { success: true } }); }; }
+    window.NeonAuth = { createAuthClient: function () { return { emailOtp: { requestPasswordReset: fake('request'), resetPassword: fake('reset') } }; } };
+    try {
+      C.requestPasswordReset('a@example.com');
+      C.resetPassword('a@example.com', '123456', 'new-password');
+    } finally { window.NeonAuth = real; }
+    eq(calls, [['request', { email: 'a@example.com' }], ['reset', { email: 'a@example.com', otp: '123456', password: 'new-password' }]]);
+    ok(/הקוד שגוי/.test(C.authMessage({ code: 'INVALID_OTP' })));
+    ok(/הקוד שגוי/.test(C.authMessage({ code: 'validation_failed', message: 'Invalid OTP', status: 400 })), 'as the Neon client reports it');
+    ok(/^תוקף הקוד פג/.test(C.authMessage({ code: 'validation_failed', message: 'OTP expired' })));
+    ok(/קוד חדש/.test(C.authMessage({ code: 'TOO_MANY_ATTEMPTS' })));
+  });
+
   test('cloud: load failures name the step that failed', function () {
     var C = window.Studeniqu.cloud;
     ok(/NO_TOKEN/.test(C.loadMessage({ code: 'NO_TOKEN', message: 'no token' })));

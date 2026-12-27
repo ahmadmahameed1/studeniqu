@@ -33,17 +33,24 @@
 
   <!-- Sign in / sign up (Neon Auth) -->
   <section id="auth-view" class="auth card" aria-labelledby="auth-title" hidden>
-    <h2 id="auth-title">התחברות</h2>
-    <div class="auth-tabs" role="tablist">
+    <h2 id="auth-title" tabindex="-1">התחברות</h2>
+    <div id="auth-tabs" class="auth-tabs" role="tablist">
       <button type="button" id="tab-signin" class="btn small primary" role="tab" aria-selected="true">התחברות</button>
       <button type="button" id="tab-signup" class="btn small" role="tab" aria-selected="false">הרשמה</button>
     </div>
+    <p id="auth-info" class="note info" role="status" hidden></p>
     <form id="auth-form" class="auth-form">
       <label id="name-field" hidden>שם<input id="auth-name" autocomplete="name" maxlength="80"></label>
       <label>אימייל<input id="auth-email" type="email" required autocomplete="email" dir="ltr"></label>
-      <label>סיסמה<input id="auth-password" type="password" required minlength="8" autocomplete="current-password" dir="ltr"></label>
+      <label id="code-field" hidden>הקוד מהמייל<input id="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" dir="ltr"></label>
+      <label id="password-field"><span id="password-label">סיסמה</span><input id="auth-password" type="password" required minlength="8" autocomplete="current-password" dir="ltr"></label>
       <p id="auth-error" class="note warn" role="alert" hidden></p>
       <button type="submit" id="auth-submit" class="btn primary">התחברות</button>
+      <div class="auth-links">
+        <button type="button" id="forgot-btn" class="btn small">שכחתי סיסמה</button>
+        <button type="button" id="resend-btn" class="btn small" hidden>שליחת קוד חדש</button>
+        <button type="button" id="back-btn" class="btn small" hidden>חזרה להתחברות</button>
+      </div>
     </form>
     <p id="auth-unavailable" class="note info" hidden>
       ההתחברות עובדת רק כשהאתר נפתח מכתובת אינטרנט (האתר ב-GitHub Pages או שרת מקומי), ולא מקובץ במחשב.

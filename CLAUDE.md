@@ -38,7 +38,7 @@ Current stage: first working version of the two core capabilities (tasks and stu
 - `frontend/data/`: `sample-data.js` (sample student data, dates relative to today), `schema.json` (export/import format), `README.md` (data model in Hebrew). Keep all three in sync when the data model changes.
 - `frontend/js/charts.js` (experimental): pure `chartData` plus inline-SVG rendering with a table view. Single-series bars in `--series-1`; text uses text colors, not the series color. Show/table preferences in `localStorage` key `studeniqu.chartsPrefs`.
 - `frontend/js/app.js`: state, sign-in screen, debounced saving to the API, and rendering. The old `localStorage` key `studeniqu.v1` is only read once after sign-in, to offer moving that data into the account.
-- `frontend/js/cloud.js`: Neon Auth client (`signIn`, `signUp`, `signOut`, `currentUser`) and API calls (`loadState`, `saveState`) with a cached short-lived JWT. Pure helpers `authMessage` and `tokenExpiry` are tested.
+- `frontend/js/cloud.js`: Neon Auth client (`signIn`, `signUp`, `signOut`, `currentUser`, and password reset by emailed code: `requestPasswordReset`, `resetPassword`) and API calls (`loadState`, `saveState`) with a cached short-lived JWT. Pure helpers `authMessage` and `tokenExpiry` are tested.
 - `frontend/js/config.js`: public production URLs (not secrets). On Railway, `frontend/server.mjs` serves this path from the environment's variables instead.
 - `frontend/server.mjs`: dependency-free static server; only `index.html`, `css/`, `js/`, `data/` and `tests/` are public.
 - `frontend/js/vendor/neon-auth.js`: `@neon/auth` bundled as a classic script exposing `window.NeonAuth`. Built by `npm run build:auth` from `scripts/neon-auth-entry.mjs`; do not edit by hand.

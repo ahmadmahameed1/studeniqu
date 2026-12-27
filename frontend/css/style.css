@@ -353,6 +353,7 @@ legend { padding: 0; font-size: .92rem; color: var(--muted); }
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .auth-form { display: flex; flex-direction: column; gap: 10px; }
 .auth-form .btn.primary { align-self: flex-start; }
+.auth-links { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Live notes (Neon Realtime) */
 .notes-card { margin-bottom: 16px; }

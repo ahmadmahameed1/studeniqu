@@ -30,11 +30,18 @@
       EMAIL_NOT_VERIFIED: 'צריך לאמת את כתובת האימייל לפני ההתחברות.',
       PASSWORD_COMPROMISED: 'הסיסמה הזו נמצאה בדליפות מידע ידועות. בחרו סיסמה אחרת.',
       INVALID_ORIGIN: 'שירות ההתחברות לא מאשר את הכתובת שממנה נפתח האתר. פתחו את האתר מ-http://localhost:8765 או מהאתר המפורסם.',
+      INVALID_OTP: 'הקוד שגוי או שפג תוקפו. בדקו את הקוד האחרון שהגיע, או בקשו קוד חדש.',
+      OTP_EXPIRED: 'תוקף הקוד פג. בקשו קוד חדש.',
+      TOO_MANY_ATTEMPTS: 'יותר מדי ניסיונות עם הקוד הזה. בקשו קוד חדש.',
       FAILED_TO_CREATE_USER: 'לא הצלחנו ליצור את החשבון. נסו שוב בעוד רגע.'
     };
     if (map[code]) return map[code];
     var message = String(err && (err.message || (err.error && err.error.message)) || '');
-    if (code === 'VALIDATION_ERROR') {
+    // The Neon Auth client reports a wrong reset code as validation_failed, with the reason only in the message.
+    if (/too many attempts/i.test(message)) return map.TOO_MANY_ATTEMPTS;
+    if (/otp expired/i.test(message)) return map.OTP_EXPIRED;
+    if (/invalid otp/i.test(message)) return map.INVALID_OTP;
+    if (code === 'VALIDATION_ERROR' || code === 'VALIDATION_FAILED') {
       if (/email/i.test(message)) return map.INVALID_EMAIL;
       if (/password/i.test(message)) return 'הסיסמה אינה תקינה (לפחות 8 תווים).';
       return 'חלק מהפרטים אינם תקינים. בדקו את השם, האימייל והסיסמה.';
@@ -109,6 +116,16 @@
 
   function signUp(name, email, password) {
     return auth().signUp.email({ name: name, email: email, password: password }).then(unwrap).then(currentUser);
+  }
+
+  /* Password reset with a code sent by email. Neon Auth answers the same way whether or not the
+     address has an account, so nobody can use it to find out who is registered. */
+  function requestPasswordReset(email) {
+    return auth().emailOtp.requestPasswordReset({ email: email }).then(unwrap);
+  }
+
+  function resetPassword(email, code, password) {
+    return auth().emailOtp.resetPassword({ email: email, otp: code, password: password }).then(unwrap);
   }
 
   function signOut() {
@@ -188,6 +205,8 @@
     signIn: signIn,
     signUp: signUp,
     signOut: signOut,
+    requestPasswordReset: requestPasswordReset,
+    resetPassword: resetPassword,
     loadState: loadState,
     saveState: saveState
   };

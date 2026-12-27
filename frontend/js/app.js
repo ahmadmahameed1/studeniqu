@@ -720,18 +720,46 @@
     $('auth-error').hidden = !text;
   }
 
+  function authInfo(text) {
+    $('auth-info').textContent = text;
+    $('auth-info').hidden = !text;
+  }
+
+  /* signin, signup, forgot (ask for a code by email), reset (enter the code and a new password). */
+  var AUTH_MODES = {
+    signin: { title: 'התחברות', submit: 'התחברות' },
+    signup: { title: 'הרשמה', submit: 'יצירת חשבון' },
+    forgot: { title: 'שחזור סיסמה', submit: 'שליחת קוד למייל' },
+    reset: { title: 'בחירת סיסמה חדשה', submit: 'שמירת הסיסמה והתחברות' }
+  };
+
   function setAuthMode(mode) {
     authMode = mode;
-    var signup = mode === 'signup';
-    $('auth-title').textContent = signup ? 'הרשמה' : 'התחברות';
-    $('auth-submit').textContent = signup ? 'יצירת חשבון' : 'התחברות';
+    var signup = mode === 'signup', reset = mode === 'reset';
+    var recovery = reset || mode === 'forgot';
+    $('auth-title').textContent = AUTH_MODES[mode].title;
+    $('auth-submit').textContent = AUTH_MODES[mode].submit;
+    $('auth-tabs').hidden = recovery;
     $('name-field').hidden = !signup;
-    $('auth-password').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+    // A hidden required field would silently block the form, so "required" follows the mode.
+    $('code-field').hidden = !reset;
+    $('auth-code').required = reset;
+    $('password-field').hidden = mode === 'forgot';
+    $('auth-password').required = mode !== 'forgot';
+    $('auth-password').value = '';
+    $('auth-code').value = '';
+    $('password-label').textContent = reset ? 'סיסמה חדשה (לפחות 8 תווים)' : 'סיסמה';
+    $('auth-password').setAttribute('autocomplete', mode === 'signin' ? 'current-password' : 'new-password');
+    $('auth-email').readOnly = reset; // the code belongs to this address
+    $('forgot-btn').hidden = mode !== 'signin';
+    $('resend-btn').hidden = !reset;
+    $('back-btn').hidden = !recovery;
     $('tab-signin').className = 'btn small' + (signup ? '' : ' primary');
     $('tab-signup').className = 'btn small' + (signup ? ' primary' : '');
     $('tab-signin').setAttribute('aria-selected', String(!signup));
     $('tab-signup').setAttribute('aria-selected', String(signup));
     authError('');
+    authInfo('');
   }
 
   function enterApp(u) {
@@ -772,25 +800,64 @@
   $('tab-signin').addEventListener('click', function () { setAuthMode('signin'); });
   $('tab-signup').addEventListener('click', function () { setAuthMode('signup'); });
 
+  $('forgot-btn').addEventListener('click', function () { setAuthMode('forgot'); $('auth-email').focus(); });
+  $('back-btn').addEventListener('click', function () { setAuthMode('signin'); $('auth-email').focus(); });
+
+  function authBusy(busy) {
+    ['auth-submit', 'resend-btn', 'back-btn'].forEach(function (id) { $(id).disabled = busy; });
+  }
+
+  function sendResetCode(email) {
+    return Cloud.requestPasswordReset(email).then(function () {
+      setAuthMode('reset');
+      authInfo('אם יש חשבון עם האימייל הזה, שלחנו אליו קוד. בדקו גם בתיקיית הספאם. ' +
+        'לא הגיע קוד? ייתכן שעוד לא נרשמתם באתר הזה: חזרו ובחרו "הרשמה".');
+      $('auth-code').focus();
+    });
+  }
+
+  function signedIn(u) {
+    if (!u) {
+      authError('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.');
+      return;
+    }
+    $('auth-form').reset();
+    setAuthMode('signin');
+    return enterApp(u);
+  }
+
+  function runAuth(action) {
+    authError('');
+    authBusy(true);
+    action().catch(function (err) {
+      authError(Cloud.authMessage(err));
+    }).then(function () {
+      authBusy(false);
+    });
+  }
+
+  $('resend-btn').addEventListener('click', function () {
+    runAuth(function () { return sendResetCode($('auth-email').value.trim()); });
+  });
+
   $('auth-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var email = $('auth-email').value.trim();
     var password = $('auth-password').value;
     var name = $('auth-name').value.trim() || email.split('@')[0];
-    authError('');
-    $('auth-submit').disabled = true;
-    var attempt = authMode === 'signup' ? Cloud.signUp(name, email, password) : Cloud.signIn(email, password);
-    attempt.then(function (u) {
-      if (!u) {
-        authError('ההתחברות הצליחה, אבל הדפדפן לא שומר את עוגיית ההתחברות. אפשרו עוגיות לאתר או נסו דפדפן אחר.');
-        return;
-      }
-      $('auth-form').reset();
-      return enterApp(u);
-    }).catch(function (err) {
-      authError(Cloud.authMessage(err));
-    }).then(function () {
-      $('auth-submit').disabled = false;
+    var code = $('auth-code').value.replace(/\s/g, '');
+    runAuth(function () {
+      if (authMode === 'forgot') return sendResetCode(email);
+      if (authMode === 'signup') return Cloud.signUp(name, email, password).then(signedIn);
+      if (authMode === 'signin') return Cloud.signIn(email, password).then(signedIn);
+      return Cloud.resetPassword(email, code, password).then(function () {
+        // From here the new password is saved, so a failed sign-in must not look like a failed reset.
+        return Cloud.signIn(email, password).then(signedIn, function (err) {
+          setAuthMode('signin');
+          authInfo('הסיסמה הוחלפה. התחברו עם הסיסמה החדשה.');
+          authError(Cloud.authMessage(err));
+        });
+      });
     });
   });
 
