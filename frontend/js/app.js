@@ -615,6 +615,99 @@
     $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
 
+  /* ---------- smart notifications (computed from the tasks; preferences and "read" kept per user in this browser) ---------- */
+
+  var N = window.Studeniqu.notify;
+  var notifList = [];
+  function notifKey() { return 'studeniqu.notify.' + ((user && (user.id || user.email)) || 'guest'); }
+  function notifStore() {
+    try {
+      var s = JSON.parse(localStorage.getItem(notifKey())) || {};
+      return { prefs: N.normalizePrefs(s.prefs), read: s.read && typeof s.read === 'object' ? s.read : {} };
+    } catch (e) { return { prefs: N.normalizePrefs(null), read: {} }; }
+  }
+  function notifSave(store) {
+    try { localStorage.setItem(notifKey(), JSON.stringify(store)); } catch (e) { /* storage full or blocked: works for this visit */ }
+  }
+
+  var NOTIF_KIND = { exam: 'מבחן', deadline: 'הגשה', today: 'היום', overdue: 'עבר המועד' };
+
+  function renderNotifications() {
+    var store = notifStore();
+    notifList = N.build(state.tasks, store.prefs, today());
+    var unread = N.unreadCount(notifList, store.read);
+    $('notif-count').textContent = unread > 9 ? '9+' : String(unread);
+    $('notif-count').hidden = unread === 0;
+    $('notif-btn').setAttribute('aria-label', N.bellLabel(unread));
+    $('notif-btn').classList.toggle('has-unread', unread > 0);
+    $('notif-read-all').disabled = unread === 0;
+    $('notif-empty').hidden = notifList.length > 0;
+
+    var ul = $('notif-list');
+    var key = focusedKey();
+    ul.textContent = '';
+    notifList.forEach(function (n) {
+      var isRead = !!store.read[n.id];
+      ul.appendChild(el('li', { class: 'notif ' + n.kind + (isRead ? ' read' : '') }, [
+        el('span', { class: 'notif-kind', text: NOTIF_KIND[n.kind] }),
+        el('p', { class: 'notif-text', text: n.text }),
+        el('span', { class: 'notif-date muted', text: formatDate(n.due) }),
+        isRead ? el('span', { class: 'notif-read muted', text: 'נקרא ✓' }) :
+          el('button', { type: 'button', class: 'btn small', text: 'סימון כנקרא', 'aria-label': 'סימון כנקרא: ' + n.text,
+            'data-focus': 'notif-' + n.id, onclick: function () { markNotifRead([n.id]); } })
+      ]));
+    });
+    if (key && key.indexOf('notif-') === 0) restoreFocus(key, 'notif-title');
+    renderNotifPrefs(store.prefs);
+  }
+
+  function markNotifRead(ids) {
+    var store = notifStore();
+    store.read = N.markRead(store.read, ids, notifList);
+    notifSave(store);
+    renderNotifications();
+  }
+
+  function dayLabel(d) { return d === 1 ? 'יום לפני' : d === 2 ? 'יומיים לפני' : d + ' ימים לפני'; }
+
+  function renderNotifPrefs(prefs) {
+    $('np-exams').checked = prefs.exams;
+    $('np-deadlines').checked = prefs.deadlines;
+    $('np-today').checked = prefs.dueToday;
+    $('np-overdue').checked = prefs.overdue;
+    [['np-exam-days', 'examDays', prefs.exams], ['np-deadline-days', 'deadlineDays', prefs.deadlines]].forEach(function (g) {
+      var box = $(g[0]);
+      if (box.childNodes.length === 0) {
+        N.DAY_CHOICES.forEach(function (d) {
+          var cb = el('input', { type: 'checkbox', value: String(d), onchange: function () { setDays(g[1], box); } });
+          box.appendChild(el('label', { class: 'inline chip-check' }, [cb, document.createTextNode(' ' + dayLabel(d))]));
+        });
+      }
+      Array.prototype.forEach.call(box.querySelectorAll('input'), function (cb) {
+        cb.checked = prefs[g[1]].indexOf(+cb.value) >= 0;
+        cb.disabled = !g[2];
+      });
+    });
+  }
+
+  function setNotifPref(name, value) {
+    var store = notifStore();
+    store.prefs[name] = value;
+    store.prefs = N.normalizePrefs(store.prefs);
+    notifSave(store);
+    renderNotifications();
+  }
+  function setDays(name, box) {
+    setNotifPref(name, Array.prototype.filter.call(box.querySelectorAll('input'), function (cb) { return cb.checked; })
+      .map(function (cb) { return +cb.value; }));
+  }
+
+  function toggleNotifPanel(open) {
+    $('notif-panel').hidden = !open;
+    $('notif-btn').setAttribute('aria-expanded', String(open));
+    if (open) moveFocus('notif-title'); else $('notif-btn').focus();
+  }
+
   /* Experimental charts: shown/hidden and table view are per-browser preferences. */
   var PREF_KEY = 'studeniqu.chartsPrefs';
   function chartPrefs() {
@@ -722,6 +815,7 @@
     renderToday();
     renderReplan();
     renderCharts();
+    renderNotifications();
   }
 
   /* ---------- wiring ---------- */
@@ -747,6 +841,17 @@
   $('reject-btn').addEventListener('click', reject);
   $('charts-toggle').addEventListener('change', function (e) { setChartPref('show', e.target.checked); });
   $('charts-table').addEventListener('change', function (e) { setChartPref('table', e.target.checked); });
+  $('notif-btn').addEventListener('click', function () { toggleNotifPanel($('notif-panel').hidden); });
+  $('notif-close').addEventListener('click', function () { toggleNotifPanel(false); });
+  $('notif-read-all').addEventListener('click', function () {
+    markNotifRead(notifList.map(function (n) { return n.id; }));
+    moveFocus('notif-title');
+  });
+  $('notif-panel').addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleNotifPanel(false); });
+  $('np-exams').addEventListener('change', function (e) { setNotifPref('exams', e.target.checked); });
+  $('np-deadlines').addEventListener('change', function (e) { setNotifPref('deadlines', e.target.checked); });
+  $('np-today').addEventListener('change', function (e) { setNotifPref('dueToday', e.target.checked); });
+  $('np-overdue').addEventListener('change', function (e) { setNotifPref('overdue', e.target.checked); });
 
   /* ---------- data: sample, export, import ---------- */
 
@@ -884,6 +989,7 @@
     $('app-view').hidden = view !== 'app';
     $('app-toolbar').hidden = view !== 'app';
     $('user-bar').hidden = view !== 'app';
+    if (view !== 'app') $('notif-panel').hidden = true;
   }
 
   function authError(text) {

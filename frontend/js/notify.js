@@ -1,0 +1,113 @@
+/* STUDENIQU smart notifications (stage 1: in the site only, no external service). No DOM access.
+   Notifications are computed from the student's real tasks every time they change:
+   exams and deadlines that are getting close, tasks due today and overdue tasks.
+   The student chooses which reminders to get and how many days before.
+   An exam is recognized by its title (e.g. "מבחן", "בוחן"), since tasks have no type field. */
+(function (root) {
+  'use strict';
+  var S = root.Studeniqu = root.Studeniqu || {};
+
+  var DAY_CHOICES = [1, 2, 3, 7, 14];
+  var DEFAULTS = { exams: true, examDays: [1, 3, 7], deadlines: true, deadlineDays: [1, 3], dueToday: true, overdue: true };
+  var EXAM_RE = /(מבחן|מבחנים|בוחן|בחינה|מועד א|מועד ב|exam|quiz|midterm|final)/i;
+
+  function isExam(task) { return EXAM_RE.test(task.title || ''); }
+
+  /* Fills in missing or invalid preferences with the defaults. */
+  function normalizePrefs(p) {
+    p = p || {};
+    function days(list, fallback) {
+      if (!Array.isArray(list)) return fallback.slice();
+      var out = list.filter(function (d) { return DAY_CHOICES.indexOf(d) >= 0; });
+      out.sort(function (a, b) { return a - b; });
+      return out.filter(function (d, i) { return out.indexOf(d) === i; });
+    }
+    function bool(v, fallback) { return typeof v === 'boolean' ? v : fallback; }
+    return {
+      exams: bool(p.exams, DEFAULTS.exams),
+      examDays: days(p.examDays, DEFAULTS.examDays),
+      deadlines: bool(p.deadlines, DEFAULTS.deadlines),
+      deadlineDays: days(p.deadlineDays, DEFAULTS.deadlineDays),
+      dueToday: bool(p.dueToday, DEFAULTS.dueToday),
+      overdue: bool(p.overdue, DEFAULTS.overdue)
+    };
+  }
+
+  function daysBetween(fromIso, toIso) {
+    var a = Date.UTC(+fromIso.slice(0, 4), +fromIso.slice(5, 7) - 1, +fromIso.slice(8, 10));
+    var b = Date.UTC(+toIso.slice(0, 4), +toIso.slice(5, 7) - 1, +toIso.slice(8, 10));
+    return Math.round((b - a) / 86400000);
+  }
+
+  function inDays(d) {
+    if (d === 1) return 'מחר';
+    if (d === 2) return 'בעוד יומיים';
+    return 'בעוד ' + d + ' ימים';
+  }
+
+  function label(task) { return '"' + task.title + '"' + (task.course ? ' (' + task.course + ')' : ''); }
+
+  /* The notifications for today, most urgent first. Each id includes the task, its due date and the reminder step,
+     so a reminder that was read does not come back, but the next step (e.g. "מחר" after "בעוד 3 ימים") does. */
+  function build(tasks, prefs, today) {
+    prefs = normalizePrefs(prefs);
+    var out = [];
+    (tasks || []).forEach(function (t) {
+      if (!t || t.status === 'done' || !t.due) return;
+      var d = daysBetween(today, t.due);
+      var exam = isExam(t);
+      var base = t.id + ':' + t.due + ':';
+      if (d < 0) {
+        if (!prefs.overdue) return;
+        out.push({ id: base + 'overdue', taskId: t.id, kind: 'overdue', days: d, due: t.due,
+          text: 'המועד של ' + label(t) + ' עבר ' + (d === -1 ? 'אתמול' : 'לפני ' + (-d) + ' ימים') +
+            '. עוד אפשר להשלים, ו"תכנון מחדש מהיום" ימצא לזה זמן.' });
+      } else if (d === 0) {
+        if (!prefs.dueToday) return;
+        out.push({ id: base + 'today', taskId: t.id, kind: 'today', days: 0, due: t.due,
+          text: exam ? 'המבחן ' + label(t) + ' היום. בהצלחה!' : 'ההגשה של ' + label(t) + ' היום. כמעט שם!' });
+      } else {
+        var on = exam ? prefs.exams : prefs.deadlines;
+        var steps = exam ? prefs.examDays : prefs.deadlineDays;
+        var step = steps.filter(function (s) { return d <= s; })[0];
+        if (!on || step === undefined) return;
+        out.push({ id: base + (exam ? 'exam' : 'deadline') + ':' + step, taskId: t.id, kind: exam ? 'exam' : 'deadline',
+          days: d, due: t.due,
+          text: (exam ? 'מבחן ' : 'הגשה ') + inDays(d) + ': ' + label(t) + '.' });
+      }
+    });
+    out.sort(function (a, b) { return a.days - b.days || (a.id < b.id ? -1 : 1); });
+    return out;
+  }
+
+  function unreadCount(list, read) {
+    return list.filter(function (n) { return !(read && read[n.id]); }).length;
+  }
+
+  /* A new read map with these ids marked, keeping only ids that are still shown (so storage stays small). */
+  function markRead(read, ids, list) {
+    var next = {};
+    var live = {};
+    list.forEach(function (n) { live[n.id] = true; });
+    Object.keys(read || {}).forEach(function (id) { if (live[id]) next[id] = true; });
+    ids.forEach(function (id) { if (live[id]) next[id] = true; });
+    return next;
+  }
+
+  /* Text for the bell button, read by screen readers. */
+  function bellLabel(count) {
+    if (!count) return 'התראות, אין התראות חדשות';
+    return 'התראות, ' + (count === 1 ? 'התראה אחת שלא נקראה' : count + ' התראות שלא נקראו');
+  }
+
+  S.notify = {
+    DAY_CHOICES: DAY_CHOICES,
+    DEFAULTS: DEFAULTS,
+    isExam: isExam,
+    normalizePrefs: normalizePrefs,
+    build: build,
+    unreadCount: unreadCount,
+    markRead: markRead,
+    bellLabel: bellLabel
+  };
+})(this);
