@@ -193,7 +193,9 @@ export function readAnswer(input: any, req: PlanRequest): PlanReply {
     },
     new Set(req.tasks.map((t) => t.id))
   );
-  return { ok: true, reply, options };
+  // An answer that only explains something is a reply, not a change to show in the proposal.
+  const current = cleanOptions(req.options, new Set(req.tasks.map((t) => t.id)));
+  return { ok: JSON.stringify(options) !== JSON.stringify(current), reply, options };
 }
 
 export type AskModel = (req: PlanRequest) => Promise<PlanReply>;

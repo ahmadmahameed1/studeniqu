@@ -45,6 +45,11 @@ test('answer: a request that was not understood changes nothing', () => {
   assert.deepEqual(r, { ok: false, reply: 'לאיזה יום?', options: none });
 });
 
+test('answer: an explanation without a change is not reported as a change', () => {
+  const r = readAnswer({ ...answer, day_limits: [], priority_tasks: [], reply: 'כדאי להוסיף את העבודה לרשימה.' }, req);
+  assert.deepEqual(r, { ok: false, reply: 'כדאי להוסיף את העבודה לרשימה.', options: none });
+});
+
 test('answer: a wrong shape is an error, not a change', () => {
   for (const bad of [null, {}, { ...answer, reply: '' }, { ...answer, mode: 'month' }, { ...answer, day_limits: 'x' }])
     assert.throws(() => readAnswer(bad, req));
