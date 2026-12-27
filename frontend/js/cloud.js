@@ -166,7 +166,8 @@
     return api('PUT', '/state', {
       tasks: state.tasks,
       availability: state.availability,
-      approvedPlan: state.approvedPlan || null
+      approvedPlan: state.approvedPlan || null,
+      planningSessions: state.planningSessions || []
     });
   }
 

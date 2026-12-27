@@ -12,13 +12,14 @@
 
   var state = emptyState();
   var user = null;           // signed-in Neon Auth user
-  var draft = null;          // {plan, options}
+  var M = window.Studeniqu.metrics;
+  var draft = null;          // {plan, options, startedAt, changes}
   var editingId = null;
 
   /* ---------- storage: the user's account in the database ---------- */
 
   function emptyState() {
-    return { tasks: [], availability: Object.assign({}, defaultAvailability), approvedPlan: null };
+    return { tasks: [], availability: Object.assign({}, defaultAvailability), approvedPlan: null, planningSessions: [] };
   }
 
   /* Data an earlier version saved in this browser, or null if there is nothing worth importing. */
@@ -29,7 +30,8 @@
       return {
         tasks: data.tasks,
         availability: Object.assign({}, defaultAvailability, data.availability || {}),
-        approvedPlan: data.approvedPlan || null
+        approvedPlan: data.approvedPlan || null,
+        planningSessions: Array.isArray(data.planningSessions) ? data.planningSessions : []
       };
     } catch (e) {
       return null;
@@ -321,7 +323,14 @@
   function propose(options, intro) {
     var opts = options || Object.assign(P.defaultOptions(), { mode: currentMode() });
     var plan = P.buildPlan(state.tasks, state.availability, opts, today());
-    draft = { plan: plan, options: opts };
+    // A chat change (options given) keeps measuring the same planning session; a new proposal starts a new one.
+    var prev = options && draft ? draft : null;
+    draft = {
+      plan: plan,
+      options: opts,
+      startedAt: prev ? prev.startedAt : Date.now(),
+      changes: prev ? prev.changes + 1 : 0
+    };
     $('draft').hidden = false;
     renderDraftNotes(plan);
     renderDays($('draft-days'), plan);
@@ -423,7 +432,14 @@
     if (!draft) return;
     resetVoice();
     $('approve-btn').classList.remove('attention');
-    state.approvedPlan = Object.assign({}, draft.plan, { approvedAt: new Date().toISOString() });
+    var now = Date.now();
+    state.approvedPlan = Object.assign({}, draft.plan, { approvedAt: new Date(now).toISOString() });
+    state.planningSessions = (state.planningSessions || []).concat([{
+      approvedAt: new Date(now).toISOString(),
+      mode: draft.options.mode,
+      seconds: M.durationSeconds(draft.startedAt, now),
+      changes: draft.changes
+    }]).slice(-200);
     draft = null;
     $('draft').hidden = true;
     save();
@@ -444,6 +460,9 @@
     var at = new Date(plan.approvedAt);
     $('approved-meta').textContent = '(' + (plan.mode === 'day' ? 'יומית' : 'שבועית') + ', אושרה ' +
       at.getDate() + '.' + (at.getMonth() + 1) + ')';
+    var timing = M.summaryText(state.planningSessions);
+    $('planning-time').textContent = timing;
+    $('planning-time').hidden = !timing;
     renderDays($('approved-days'), plan);
   }
 
@@ -693,7 +712,8 @@
       state = migrate ? local : remote.saved ? {
         tasks: remote.tasks,
         availability: Object.assign({}, defaultAvailability, remote.availability || {}),
-        approvedPlan: remote.approvedPlan || null
+        approvedPlan: remote.approvedPlan || null,
+        planningSessions: remote.planningSessions || []
       } : emptyState();
       draft = null;
       $('draft').hidden = true;

@@ -24,6 +24,9 @@ create table if not exists student_settings (
   updated_at    timestamptz not null default now()
 );
 
+-- Planning-time measurements for the success metric (spec section 6).
+alter table student_settings add column if not exists planning_sessions jsonb not null default '[]'::jsonb;
+
 -- Short notes shown as a live list (Neon Realtime). The primary key gives the stable replica identity
 -- Realtime needs; row-level security stays off because Realtime rejects it (the sealed query filters by user).
 create table if not exists notes (

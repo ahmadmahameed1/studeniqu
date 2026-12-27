@@ -23,7 +23,8 @@
         };
       }),
       availability: Object.assign({}, sample.availability),
-      approvedPlan: null
+      approvedPlan: null,
+      planningSessions: []
     };
   }
 
@@ -34,8 +35,24 @@
       exportedAt: new Date().toISOString(),
       availability: state.availability,
       tasks: state.tasks,
-      approvedPlan: state.approvedPlan || null
+      approvedPlan: state.approvedPlan || null,
+      planningSessions: state.planningSessions || []
     };
+  }
+
+  /* Keep only valid planning-time records; older files without the field give []. */
+  function cleanSessions(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (s) {
+      return s && typeof s === 'object' && typeof s.seconds === 'number' && s.seconds >= 0 && s.seconds <= 86400;
+    }).map(function (s) {
+      return {
+        approvedAt: str(s.approvedAt, 40),
+        mode: s.mode === 'day' ? 'day' : 'week',
+        seconds: Math.round(s.seconds),
+        changes: s.changes >= 0 ? Math.floor(s.changes) : 0
+      };
+    });
   }
 
   function fail(msg) { throw new Error(msg); }
@@ -82,7 +99,7 @@
     var plan = obj.approvedPlan;
     var approvedPlan = plan && typeof plan === 'object' && Array.isArray(plan.days) ? plan : null;
 
-    return { tasks: tasks, availability: availability, approvedPlan: approvedPlan };
+    return { tasks: tasks, availability: availability, approvedPlan: approvedPlan, planningSessions: cleanSessions(obj.planningSessions) };
   }
 
   root.Studeniqu.data = { fromSample: fromSample, toExport: toExport, parseImport: parseImport };

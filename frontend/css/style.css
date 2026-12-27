@@ -227,6 +227,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--orange); width
 
 .plan-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
+.planning-time { margin: 0 0 8px; font-size: .9rem; }
 .days { display: flex; flex-direction: column; gap: 8px; }
 .day { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; background: var(--card); }
 .day-head { display: flex; justify-content: space-between; font-weight: 700; }

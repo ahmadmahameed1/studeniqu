@@ -31,6 +31,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TASKS = 500;
 const MAX_SUBTASKS = 50;
 const MAX_PLAN_BYTES = 200_000;
+const MAX_SESSIONS = 200;
 
 type Task = {
   id: string;
@@ -41,7 +42,13 @@ type Task = {
   status: string;
   subtasks: { title: string; done: boolean }[];
 };
-type State = { tasks: Task[]; availability: Record<string, number>; approvedPlan: object | null };
+type PlanningSession = { approvedAt: string; mode: 'day' | 'week'; seconds: number; changes: number };
+type State = {
+  tasks: Task[];
+  availability: Record<string, number>;
+  approvedPlan: object | null;
+  planningSessions: PlanningSession[];
+};
 
 class BadRequest extends Error {}
 
@@ -95,7 +102,18 @@ function validateState(body: any): State {
     if (JSON.stringify(plan).length > MAX_PLAN_BYTES) throw new BadRequest('approvedPlan is too large.');
     approvedPlan = plan;
   }
-  return { tasks, availability, approvedPlan };
+  // Same rules as cleanSessions in frontend/js/data.js; only the latest measurements are kept.
+  const sessions: any[] = Array.isArray(body.planningSessions) ? body.planningSessions : [];
+  const planningSessions: PlanningSession[] = sessions
+    .filter((s) => s && typeof s === 'object' && typeof s.seconds === 'number' && s.seconds >= 0 && s.seconds <= 86400)
+    .slice(-MAX_SESSIONS)
+    .map((s) => ({
+      approvedAt: str(s.approvedAt, 40),
+      mode: s.mode === 'day' ? 'day' : 'week',
+      seconds: Math.round(s.seconds),
+      changes: s.changes >= 0 ? Math.floor(s.changes) : 0,
+    }));
+  return { tasks, availability, approvedPlan, planningSessions };
 }
 
 const app = new Hono<{ Variables: { userId: string } }>();
@@ -187,7 +205,7 @@ app.get('/state', async (c) => {
          from tasks where user_id = $1 order by position, due`,
       [userId]
     ),
-    pool.query('select availability, approved_plan from student_settings where user_id = $1', [userId]),
+    pool.query('select availability, approved_plan, planning_sessions from student_settings where user_id = $1', [userId]),
   ]);
   const s = settings.rows[0];
   return c.json({
@@ -203,6 +221,7 @@ app.get('/state', async (c) => {
     })),
     availability: s ? s.availability : null,
     approvedPlan: s ? s.approved_plan : null,
+    planningSessions: s ? s.planning_sessions : [],
   });
 });
 
@@ -228,11 +247,12 @@ app.put('/state', async (c) => {
       );
     }
     await client.query(
-      `insert into student_settings (user_id, availability, approved_plan, updated_at)
-       values ($1, $2, $3, now())
+      `insert into student_settings (user_id, availability, approved_plan, planning_sessions, updated_at)
+       values ($1, $2, $3, $4, now())
        on conflict (user_id) do update
-         set availability = excluded.availability, approved_plan = excluded.approved_plan, updated_at = now()`,
-      [userId, JSON.stringify(state.availability), state.approvedPlan ? JSON.stringify(state.approvedPlan) : null]
+         set availability = excluded.availability, approved_plan = excluded.approved_plan,
+             planning_sessions = excluded.planning_sessions, updated_at = now()`,
+      [userId, JSON.stringify(state.availability), state.approvedPlan ? JSON.stringify(state.approvedPlan) : null, JSON.stringify(state.planningSessions)]
     );
     await client.query('commit');
   } catch (e) {
