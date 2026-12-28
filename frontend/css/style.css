@@ -221,9 +221,9 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
   color: var(--text); cursor: default;
 }
 .brand::before { /* logo mark */
-  content: ""; flex: none; width: .9em; height: .9em; border-radius: .3em;
-  background: var(--grad-warm);
-  box-shadow: 0 4px 14px rgba(255, 107, 107, .38), inset 0 1px 0 rgba(255, 255, 255, .45);
+  content: ""; flex: none; width: 1.1em; height: 1.1em; border-radius: .31em;
+  background: url("logo.svg") center / contain no-repeat;
+  box-shadow: 0 4px 14px rgba(255, 107, 107, .38);
   transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), box-shadow .35s ease;
 }
 .brand-text {
@@ -242,7 +242,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
   }
 }
 .brand:hover .brand-text { background-position: 100% 50%; filter: drop-shadow(0 3px 16px var(--title-glow-strong)); transform: translateY(-1px); }
-.brand:hover::before { transform: rotate(-12deg) scale(1.08); box-shadow: 0 6px 20px rgba(255, 107, 107, .5), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.brand:hover::before { transform: rotate(-12deg) scale(1.08); box-shadow: 0 6px 20px rgba(255, 107, 107, .5); }
 
 .tagline {
   line-height: 1.6;
@@ -343,14 +343,27 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 28px; }
 
 /* ---------- summary tiles ---------- */
 .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
-.stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.stat { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; padding-inline-end: 72px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
 .stat-num { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--orange-ink); }
 .stat-label { color: var(--muted); font-size: .92rem; display: flex; align-items: center; gap: 6px; }
-.stat-label::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--orange); flex: none; }
 .stat:nth-child(3) .stat-num { color: var(--teal-ink); }
-.stat:nth-child(3) .stat-label::before { background: var(--teal); }
 .stat.warn .stat-num { color: var(--coral-ink); }
-.stat.warn .stat-label::before { background: var(--coral); }
+.stat .icon { position: absolute; inset-inline-end: 16px; top: 50%; translate: 0 -50%; width: 46px; height: 46px; border-radius: 14px; }
+.stat .icon svg { width: 24px; height: 24px; }
+
+/* Small line icons in soft chips, next to the headings and the summary numbers. Decoration only. */
+.icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--peach-soft); color: var(--orange-ink); }
+h2 > .icon { vertical-align: middle; margin-inline-end: 10px; }
+.icon.coral { background: var(--coral-soft); color: var(--coral-ink); }
+.icon.teal { background: var(--teal-soft); color: var(--teal-ink); }
+.icon.lilac { background: var(--lilac-soft); color: var(--lilac-ink); }
+.icon.sun { background: var(--sun-soft); color: var(--orange-ink); }
+
+/* Reset: the button at the end of the page and its confirmation */
+.reset-row { margin: 20px 0 8px; text-align: center; }
+.dialog { width: min(480px, calc(100% - 32px)); color: var(--text); border: 1px solid var(--border); }
+.dialog::backdrop { background: rgba(43, 20, 8, .55); }
+.dialog h2 { margin-top: 0; }
 
 .banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
   background: var(--sun-soft); border: 1px solid var(--sun); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; }

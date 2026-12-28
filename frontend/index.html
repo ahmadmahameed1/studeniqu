@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Rubik:wght@500;600;700&family=Assistant:wght@400;600;700&family=Cairo:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/svg+xml" href="css/logo.svg">
 </head>
 <body>
   <a class="skip-link" href="#app-view">דילוג לתוכן הראשי</a>
@@ -117,20 +118,20 @@
     </section>
 
     <section class="summary" aria-label="סיכום">
-      <div class="stat"><span class="stat-num" id="stat-today">0</span><span class="stat-label">משימות להיום</span></div>
-      <div class="stat warn"><span class="stat-num" id="stat-overdue">0</span><span class="stat-label">משימות באיחור</span></div>
-      <div class="stat"><span class="stat-num" id="stat-hours">0</span><span class="stat-label">שעות בתוכנית המאושרת</span></div>
+      <div class="stat"><span class="stat-num" id="stat-today">0</span><span class="stat-label">משימות להיום</span><span class="icon orange" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5.500h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.500a2 2 0 0 1 2-2ZM8 3.500v4M16 3.500v4M8.5 13.500l2.5 2.5 4.5-5"/></svg></span></div>
+      <div class="stat warn"><span class="stat-num" id="stat-overdue">0</span><span class="stat-label">משימות באיחור</span><span class="icon coral" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.500h18.400zM12 10v4.500M12 17v.1"/></svg></span></div>
+      <div class="stat"><span class="stat-num" id="stat-hours">0</span><span class="stat-label">שעות בתוכנית המאושרת</span><span class="icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17ZM12 7.500V12l3 2"/></svg></span></div>
     </section>
 
     <section class="card today-card" aria-labelledby="today-title">
-      <h2 id="today-title">מה לומדים היום</h2>
+      <h2 id="today-title"><span class="icon orange" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.500C10 5 7 4.5 3.5 4.500v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.500Zm0 0v13"/></svg></span>מה לומדים היום</h2>
       <p id="today-text" class="muted"></p>
       <ul id="today-list" class="today-list"></ul>
     </section>
 
     <section class="card charts-card" aria-labelledby="charts-title">
       <div class="charts-head">
-        <h2 id="charts-title">גרפים <span class="badge experimental">ניסיוני</span></h2>
+        <h2 id="charts-title"><span class="icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7.5 16v-4M12 16V6M16.5 16V9"/></svg></span>גרפים</h2>
         <div class="charts-controls">
           <label class="inline"><input type="checkbox" id="charts-toggle" checked> הצגת גרפים</label>
           <label class="inline"><input type="checkbox" id="charts-table"> תצוגת טבלה</label>
@@ -150,12 +151,11 @@
           <div id="chart-course"></div>
         </figure>
       </div>
-      <p class="muted small">מאפיין ניסיוני: הגרפים מחושבים מהנתונים שלך ועשויים להשתנות.</p>
     </section>
 
     <section class="card notes-card" aria-labelledby="notes-title">
       <div class="charts-head">
-        <h2 id="notes-title">פתקים חיים <span class="badge experimental">Realtime</span></h2>
+        <h2 id="notes-title"><span class="icon sun" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.500h14V14l-5.5 5.500H5zM13.5 19.500V14H19M8.5 9h7"/></svg></span>פתקים חיים <span class="badge experimental">Realtime</span></h2>
         <span id="notes-status" class="muted small" role="status"></span>
       </div>
       <form id="note-form" class="chat-form" autocomplete="off">
@@ -174,7 +174,7 @@
     <div class="grid">
       <!-- Tasks -->
       <section class="card" aria-labelledby="tasks-title">
-        <h2 id="tasks-title" tabindex="-1">משימות ומועדי הגשה</h2>
+        <h2 id="tasks-title" tabindex="-1"><span class="icon coral" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5 5.5 8 8 5M4 16.5 5.5 18 8 15M11.5 6.500H20M11.5 16.500H20"/></svg></span>משימות ומועדי הגשה</h2>
         <form id="task-form" class="task-form" autocomplete="off" aria-label="הוספת משימה">
           <input type="hidden" id="task-id">
           <label>כותרת <span class="req">(חובה)</span><input id="task-title" required maxlength="120" placeholder="לדוגמה: תרגיל 3"></label>
@@ -224,7 +224,7 @@
 
       <!-- Planner -->
       <section class="card" aria-labelledby="plan-title">
-        <h2 id="plan-title">תכנון למידה</h2>
+        <h2 id="plan-title"><span class="icon lilac" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5.500h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.500a2 2 0 0 1 2-2ZM4 10.500h16M8 3.500v4M16 3.500v4"/></svg></span>תכנון למידה</h2>
 
         <details class="availability">
           <summary>זמינות קבועה (שעות פנויות ללמידה בכל יום)</summary>
@@ -291,7 +291,7 @@
 
     <section class="achievements card" aria-labelledby="ach-title">
       <div class="ach-head">
-        <h2 id="ach-title" tabindex="-1">ההישגים שלי</h2>
+        <h2 id="ach-title" tabindex="-1"><span class="icon sun" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4.500h8V10a4 4 0 0 1-8 0zM8 6H4.500v1A3.5 3.5 0 0 0 8 10.500M16 6h3.500v1a3.5 3.5 0 0 1-3.5 3.500M12 14v5.500M8.5 19.500h7"/></svg></span>ההישגים שלי</h2>
         <span id="ach-count" class="badge"></span>
       </div>
       <div class="ach-week">
@@ -309,11 +309,26 @@
         <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
       </details>
     </section>
+
+    <p class="reset-row"><button type="button" id="reset-btn" class="btn small danger">איפוס הנתונים</button></p>
   </main>
 
   <footer class="footer muted">
-    הנתונים נשמרים בחשבון שלך במסד הנתונים (Neon). את התוכנית בונה אלגוריתם לפי המועדים והזמינות. בקשות שינוי מובנות בעזרת מודל AI כשהוא זמין, ואחרת בזיהוי פקודות (ראו docs/PLAN.md).
+    הנתונים נשמרים בחשבון שלך. הצעות ה-AI נשמרות רק אחרי שאישרת אותן.
   </footer>
+
+  <!-- Reset: nothing is deleted before the second click, on "delete everything" -->
+  <dialog id="reset-dialog" class="dialog card" aria-labelledby="reset-title" aria-describedby="reset-what reset-keep">
+    <h2 id="reset-title">איפוס הנתונים</h2>
+    <p id="reset-what">יימחקו לתמיד: כל המשימות, התוכנית המאושרת, הזמינות, הפתקים, מדידות הזמן וההישגים.</p>
+    <p id="reset-keep" class="muted">החשבון נשאר, עם אותם אימייל וסיסמה. אפשר להוריד קודם גיבוי. הפתקים וההישגים לא נכללים בו.</p>
+    <p id="reset-status" class="muted" role="status"></p>
+    <div class="form-actions">
+      <button type="button" id="reset-cancel" class="btn primary" autofocus>ביטול</button>
+      <button type="button" id="reset-backup" class="btn">הורדת גיבוי</button>
+      <button type="button" id="reset-confirm" class="btn danger">מחיקת הכול</button>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite">
     <span id="toast-text" class="toast-text"></span>
