@@ -51,8 +51,19 @@
   function syncStatus(text) { $('sync-status').textContent = text; }
 
   /* Changes are sent to the API shortly after they happen (several quick changes become one save). */
+  /* Task priorities stay in this browser: the API and the database do not have the field yet. */
+  var Pr = window.Studeniqu.priority;
+  function priorityKey() { return 'studeniqu.priority.' + ((user && (user.id || user.email)) || 'guest'); }
+  function storePriorities() {
+    try { localStorage.setItem(priorityKey(), JSON.stringify(Pr.toMap(state.tasks))); } catch (e) { /* storage full or blocked: works for this visit */ }
+  }
+  function loadPriorities() {
+    try { Pr.applyMap(state.tasks, JSON.parse(localStorage.getItem(priorityKey()))); } catch (e) { /* nothing stored */ }
+  }
+
   function save() {
     if (!user) return;
+    storePriorities();
     pending = true;
     syncStatus(tr('שומר…'));
     clearTimeout(saveTimer);
@@ -180,10 +191,11 @@
       due: due,
       estHours: hoursRaw === '' ? null : Math.max(0, Number(hoursRaw))
     };
+    var priority = $('task-priority').value;
     if (editingId) {
-      Object.assign(findTask(editingId), data);
+      Pr.set(Object.assign(findTask(editingId), data), priority);
     } else {
-      state.tasks.push(Object.assign({ id: uid(), status: 'todo', subtasks: [] }, data));
+      state.tasks.push(Pr.set(Object.assign({ id: uid(), status: 'todo', subtasks: [] }, data), priority));
     }
     save();
     resetForm();
@@ -196,6 +208,7 @@
     $('task-course').value = task.course || '';
     $('task-due').value = task.due;
     $('task-hours').value = task.estHours == null ? '' : task.estHours;
+    $('task-priority').value = Pr.of(task);
     $('task-submit').textContent = tr('שמירת שינויים');
     $('task-cancel').hidden = false;
     $('task-title').focus();
@@ -302,8 +315,14 @@
       status.appendChild(o);
     });
 
+    var priority = el('select', { class: 'priority ' + Pr.of(task), 'aria-label': tr('עדיפות המשימה {title}', { title: task.title }),
+      'data-focus': 'priority-' + task.id, onchange: function (e) { Pr.set(task, e.target.value); save(); render(); } });
+    Pr.LEVELS.forEach(function (l) { priority.appendChild(el('option', { value: l.value, text: tr(l.label) })); });
+    priority.value = Pr.of(task);
+
     var actions = el('div', { class: 'task-actions' }, [
       status,
+      priority,
       aiOn && task.status !== 'done' ? el('button', { type: 'button', class: 'btn small', text: tr('✨ הצעת AI'),
         'aria-label': tr('הצעת AI לשעות ולתתי-משימות של {title}', { title: task.title }), 'data-focus': 'suggest-' + task.id,
         onclick: function () { askSuggestion(task); } }) : null,
@@ -1385,6 +1404,7 @@
         approvedPlan: remote.approvedPlan || null,
         planningSessions: remote.planningSessions || []
       } : emptyState();
+      loadPriorities();
       Data.relabelSample(state, window.Studeniqu.sampleData); // shown in the chosen language; saved with the next change
       aiOn = remote.aiPlanning === true;
       aiPending = null;

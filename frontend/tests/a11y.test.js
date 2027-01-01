@@ -99,7 +99,7 @@
 
   /* ---------- tests on the real app (iframe) ---------- */
 
-  var KEYS = ['studeniqu.lang', 'studeniqu.v1', 'studeniqu.chartsPrefs'];
+  var KEYS = ['studeniqu.lang', 'studeniqu.v1', 'studeniqu.chartsPrefs', 'studeniqu.priority.guest'];
   var saved = {};
   function backup() { KEYS.forEach(function (k) { saved[k] = localStorage.getItem(k); localStorage.removeItem(k); }); }
   function restore() { KEYS.forEach(function (k) { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); }); }
@@ -184,6 +184,26 @@
       ok(doc.activeElement === button, 'focus stays on the button');
       pick('smart');
       ok(button.hidden, 'hidden again');
+    });
+
+    record('app: marking a priority keeps focus, is readable and is stored', function () {
+      var find = function () { return doc.querySelector('#task-list select.priority'); };
+      var hex = function (c) { return '#' + c.match(/\d+/g).slice(0, 3).map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join(''); };
+      var set = function (v) { var s = find(); s.focus(); s.value = v; s.dispatchEvent(new win.Event('change')); };
+      var k = find().getAttribute('data-focus');
+      var id = k.replace('priority-', '');
+      var stored = function () {
+        return Object.keys(localStorage).filter(function (n) { return n.indexOf('studeniqu.priority.') === 0; })
+          .map(function (n) { return JSON.parse(localStorage.getItem(n))[id]; })[0];
+      };
+      set('high');
+      eq(key(), k);
+      eq(find().value, 'high');
+      var cs = win.getComputedStyle(find());
+      ok(A.contrastRatio(hex(cs.color), hex(cs.backgroundColor)) >= 4.5, 'contrast of the high level');
+      eq(stored(), 'high');
+      set('normal');
+      eq(stored(), undefined);
     });
 
     record('app: changing a task status keeps keyboard focus on it', function () {

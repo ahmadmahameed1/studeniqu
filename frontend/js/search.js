@@ -118,6 +118,7 @@
     { value: 'smart', label: 'חכם (באיחור קודם, ואז לפי מועד)' },
     { value: 'due', label: 'מועד הגשה' },
     { value: 'course', label: 'קורס' },
+    { value: 'priority', label: 'עדיפות' },
     { value: 'title', label: 'שם המשימה' },
     { value: 'hours', label: 'שעות שנותרו' }
   ];
@@ -126,6 +127,7 @@
   var SORT_ORDERS = {
     due: ['מהמוקדם למאוחר', 'מהמאוחר למוקדם'],
     course: ['לפי האלף-בית', 'בסדר אלף-בית הפוך'],
+    priority: ['מהגבוהה לנמוכה', 'מהנמוכה לגבוהה'],
     title: ['לפי האלף-בית', 'בסדר אלף-בית הפוך'],
     hours: ['מהרבה למעט', 'ממעט להרבה']
   };
@@ -162,6 +164,8 @@
       if (by === 'course') {
         if (!a.course !== !b.course) return a.course ? -1 : 1; // tasks without a course go last
         c = sign * compareText(a.course, b.course);
+      } else if (by === 'priority') {
+        c = sign * (root.Studeniqu.priority.rank(a) - root.Studeniqu.priority.rank(b));
       } else if (by === 'title') {
         c = sign * compareText(a.title, b.title);
       } else if (by === 'hours') {
