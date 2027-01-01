@@ -544,6 +544,20 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .today-list li.done .today-title { text-decoration: line-through; }
 .today-title { font-weight: 600; color: var(--text); }
 .today-meta { font-size: .9rem; color: var(--text); }
+
+/* ---------- upcoming exams ---------- */
+.exams-card { margin-bottom: 16px; }
+.exams-card p { margin: 0; }
+.exams-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.exams-list[hidden] { display: none; }
+.exams-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--chip); border-inline-start: 4px solid var(--orange); }
+.exams-list li.soon { border-inline-start-color: var(--warn); }
+.exam-when { min-width: 6.5em; font-weight: 700; }
+.soon .exam-when { color: var(--warn); }
+.exam-main { flex: 1 1 11em; min-width: 0; overflow-wrap: anywhere; }
+.exam-title { display: block; font-weight: 600; }
+.exam-meta { font-size: .9rem; }
 .charts-card { margin-bottom: 16px; }
 .charts-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .charts-head h2 { margin: 0; }
