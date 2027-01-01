@@ -167,6 +167,25 @@
       eq(count(), before);
     });
 
+    record('app: sort order button is named, flips the list, keeps focus and hides for "smart"', function () {
+      var select = doc.getElementById('task-sort');
+      var button = doc.getElementById('task-sort-dir');
+      var first = function () { return doc.querySelector('#task-list .task-title').textContent; };
+      var pick = function (v) { select.value = v; select.dispatchEvent(new win.Event('change')); };
+      ok(button.hidden, 'hidden for the smart sort');
+      pick('due');
+      ok(!button.hidden, 'shown for the due date sort');
+      ok(A.accessibleName(button).indexOf('מהמוקדם למאוחר') !== -1, 'the name has the visible order');
+      var earliest = first();
+      button.focus();
+      button.click();
+      ok(first() !== earliest, 'the order changed');
+      ok(A.accessibleName(button).indexOf('מהמאוחר למוקדם') !== -1, 'the name follows the order');
+      ok(doc.activeElement === button, 'focus stays on the button');
+      pick('smart');
+      ok(button.hidden, 'hidden again');
+    });
+
     record('app: changing a task status keeps keyboard focus on it', function () {
       var sel = doc.querySelector('#task-list select');
       var k = sel.getAttribute('data-focus');

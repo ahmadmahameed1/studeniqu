@@ -19,6 +19,7 @@
   var editingId = null;
   var statusFilter = 'all'; // task list status filter; not saved
   var courseFilter = 'all'; // task list course filter; not saved
+  var sortReversed = false; // task list order flipped; not saved
 
   /* ---------- storage: the user's account in the database ---------- */
 
@@ -138,7 +139,16 @@
 
   /* Tasks in the order chosen in "מיון לפי" (not saved). Done tasks always go last. */
   function sortedTasks() {
-    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours);
+    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours, sortReversed);
+  }
+
+  /* Button that shows the current order and flips it; hidden for the "smart" sort. */
+  function renderSortDirection() {
+    var button = $('task-sort-dir');
+    var order = window.Studeniqu.search.sortOrderText($('task-sort').value, sortReversed);
+    button.hidden = !order;
+    button.textContent = order ? '⇅ ' + order : '';
+    button.setAttribute('aria-label', order ? tr('סדר המיון: {order}. לחיצה הופכת את הסדר', { order: order }) : tr('הפיכת סדר המיון'));
   }
 
   function renderSortOptions() {
@@ -355,6 +365,7 @@
     var t0 = today();
     var found = S.filterTasks(sortedTasks(), $('task-search').value);
     renderCourseFilter(S.courseOptions(state.tasks, found));
+    renderSortDirection();
     var matching = S.filterByCourse(found, courseFilter);
     var shown = S.filterByStatus(matching, statusFilter, t0);
     shown.forEach(function (t) { list.appendChild(renderTask(t)); });
@@ -920,7 +931,8 @@
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
   renderSortOptions();
-  $('task-sort').addEventListener('change', renderTasks);
+  $('task-sort').addEventListener('change', function () { sortReversed = false; renderTasks(); });
+  $('task-sort-dir').addEventListener('click', function () { sortReversed = !sortReversed; renderTasks(); });
   $('task-search').addEventListener('input', renderTasks);
   $('task-course-filter').addEventListener('change', function (e) { courseFilter = e.target.value; renderTasks(); });
   $('propose-btn').addEventListener('click', function () {
