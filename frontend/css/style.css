@@ -334,6 +334,12 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 28px; }
   background: var(--grad-warm); color: var(--primary-text); font-weight: 700; box-shadow: var(--shadow-hover);
 }
 .toast:not(.show) { visibility: hidden; opacity: 0; transform: translateY(16px); pointer-events: none; }
+/* weekly report */
+.report-row { margin: 14px 0 0; }
+.report-range { margin: 12px 0 0; font-weight: 600; }
+#report-body ul { margin: 0; padding-inline-start: 20px; }
+#report-body li { overflow-wrap: anywhere; }
+
 .toast-text { flex: 1; }
 .toast-text::before { content: '🎉 '; }
 .toast .btn { background: rgba(255, 255, 255, .7); }

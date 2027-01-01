@@ -441,6 +441,20 @@
       eq(active().id, 'approved-title');
     });
 
+    record('app: the weekly report opens in a named dialog, lists the tasks and can show last week', function () {
+      $('report-btn').click();
+      ok($('report-dialog').open);
+      eq(active().id, 'report-title');
+      eq(A.audit(doc), []);
+      ok(doc.querySelectorAll('#report-body h3').length >= 2);
+      var range = doc.querySelector('.report-range').textContent;
+      $('report-week').value = '1';
+      $('report-week').dispatchEvent(new win.Event('change'));
+      ok(doc.querySelector('.report-range').textContent !== range, 'another week');
+      $('report-close').click();
+      ok(!$('report-dialog').open);
+    });
+
     record('app: deleting a task moves focus to the task list heading', function () {
       var n = doc.querySelectorAll('#task-list > li').length;
       doc.querySelector('#task-list .btn.danger').click();

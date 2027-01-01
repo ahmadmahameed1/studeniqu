@@ -398,6 +398,7 @@
         <summary>כל התגים</summary>
         <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
       </details>
+      <p class="report-row"><button type="button" id="report-btn" class="btn">הדוח השבועי שלי</button></p>
     </section>
 
     <fieldset id="accent" class="accent">
@@ -435,6 +436,23 @@
     </div>
   </dialog>
 
+  <dialog id="report-dialog" class="dialog card" aria-labelledby="report-title">
+    <h2 id="report-title" tabindex="-1">הדוח השבועי שלי</h2>
+    <label>איזה שבוע
+      <select id="report-week">
+        <option value="0">השבוע הנוכחי</option>
+        <option value="1">השבוע שעבר</option>
+      </select>
+    </label>
+    <div id="report-body"></div>
+    <p class="muted small">משימה נספרת בשבוע שבו סומנה "הושלם" בדפדפן הזה.</p>
+    <p id="report-status" class="muted" role="status"></p>
+    <div class="form-actions">
+      <button type="button" id="report-copy" class="btn primary">העתקת הדוח</button>
+      <button type="button" id="report-close" class="btn">סגירת הדוח</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite">
     <span id="toast-text" class="toast-text"></span>
     <button type="button" id="toast-close" class="btn small" aria-label="סגירת ההודעה" hidden>✕</button>
@@ -462,6 +480,7 @@
   <script src="js/achievements.js"></script>
   <script src="js/goal.js"></script>
   <script src="js/metrics.js"></script>
+  <script src="js/report.js"></script>
   <script src="data/sample-data.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/cloud.js"></script>
