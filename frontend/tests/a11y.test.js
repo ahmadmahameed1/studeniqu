@@ -279,6 +279,10 @@
         eq(A.audit(doc), []);
         item.querySelector('button').click();
         eq([doc.querySelectorAll('#log-days li').length, active().id], [0, 'log-title']);
+        submit('30');
+        localStorage.removeItem(KEY); // the data was reset in another tab
+        submit('20');
+        eq(JSON.parse(localStorage.getItem(KEY)).map(function (x) { return x.minutes; }), [20], 'deleted entries do not come back');
       } finally {
         $('log-task').value = '';
         $('log-details').open = false;

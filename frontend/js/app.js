@@ -828,8 +828,7 @@
     return Log.clean(data, today());
   }
   function logSave(list) {
-    logMemory = list;
-    try { localStorage.setItem(logKey(), JSON.stringify(list)); } catch (e) { /* works for this visit */ }
+    try { localStorage.setItem(logKey(), JSON.stringify(list)); logMemory = null; } catch (e) { logMemory = list; } // works for this visit
     renderStudyLog();
   }
   function minutesText(n) { return M.formatDuration(n * 60); }
