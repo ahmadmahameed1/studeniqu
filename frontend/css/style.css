@@ -313,6 +313,9 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 28px; }
 [dir="rtl"] .ach-bar-fill { background: linear-gradient(270deg, var(--teal), var(--sun)); }
 .ach-bar.complete .ach-bar-fill, [dir="rtl"] .ach-bar.complete .ach-bar-fill { background: linear-gradient(90deg, var(--sun), var(--orange)); }
 .ach-week-line { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+.goal { margin: 0 0 14px; }
+.goal label { flex-wrap: wrap; font-weight: 600; font-size: 1rem; }
+.goal input { width: 84px; padding: 4px 10px; }
 .ach-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .ach {
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;

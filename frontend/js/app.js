@@ -1140,6 +1140,43 @@
     } catch (e) { return null; }
   }
 
+  /* The student's own weekly goal, inside the achievements card. Kept per user in this browser. */
+  var Goal = window.Studeniqu.goal;
+  var goalMemory = null; // used when the browser blocks storage
+  function goalKey() { return 'studeniqu.goal.' + ((user && (user.id || user.email)) || 'guest'); }
+  function goalLoad() {
+    var data = goalMemory;
+    try { data = JSON.parse(localStorage.getItem(goalKey())) || goalMemory; } catch (e) { /* storage blocked or damaged */ }
+    return Goal.clean(data);
+  }
+  function goalSave(goal) {
+    try { localStorage.setItem(goalKey(), JSON.stringify(goal)); goalMemory = null; } catch (e) { goalMemory = goal; } // works for this visit
+  }
+
+  /* Shows the goal. Returns the success message when it was reached now, or ''. */
+  function renderGoal(week) {
+    var r = Goal.check(goalLoad(), week.completed, week.start);
+    if (r.celebrate) goalSave(r.goal);
+    var p = Goal.progress(r.goal.target, week.completed);
+    var input = $('goal-target');
+    if (document.activeElement !== input) input.value = r.goal.target || '';
+    $('goal-bar').hidden = !r.goal.target;
+    $('goal-bar').setAttribute('aria-valuenow', String(p.percent));
+    $('goal-bar').classList.toggle('complete', p.met);
+    $('goal-fill').style.width = p.percent + '%';
+    $('goal-line').textContent = p.line;
+    return r.celebrate ? tr('הגעת ליעד השבועי שלך!') : '';
+  }
+
+  function onGoalChange(e) {
+    var log = (achStore() || {}).log || {};
+    var week = ACH.weekProgress(state.tasks, log, today());
+    var goal = Goal.setTarget(e.target.value, week.completed, week.start);
+    goalSave(goal);
+    e.target.value = goal.target || '';
+    renderGoal(week);
+  }
+
   function renderAchievements() {
     var t0 = today();
     var stored = achStore();
@@ -1169,6 +1206,7 @@
     $('ach-bar').setAttribute('aria-valuetext', week.due ? tr('{done} מתוך {n} משימות השבוע', { done: week.done, n: week.due }) : tr('אין משימות שמועדן השבוע'));
     $('ach-bar').classList.toggle('complete', weekDone);
     $('ach-week-label').textContent = week.line + (week.completed ? ' ' + tr('(השבוע הושלמו {n})', { n: week.completed }) : '');
+    var goalMsg = renderGoal(week);
 
     var ul = $('ach-list');
     ul.textContent = '';
@@ -1182,7 +1220,7 @@
     });
 
     if (first) return;
-    var msg = I.join([ACH.celebrateText(fresh), celebrateWeek ? tr('השלמת את כל המשימות של השבוע!') : '']);
+    var msg = I.join([ACH.celebrateText(fresh), celebrateWeek ? tr('השלמת את כל המשימות של השבוע!') : '', goalMsg]);
     if (msg) showToast(msg);
   }
 
@@ -1238,6 +1276,7 @@
   $('task-sort').addEventListener('change', function () { sortReversed = false; renderTasks(); });
   $('task-sort-dir').addEventListener('click', function () { sortReversed = !sortReversed; renderTasks(); });
   $('task-search').addEventListener('input', renderTasks);
+  $('goal-target').addEventListener('change', onGoalChange);
   $('task-course-filter').addEventListener('change', function (e) { courseFilter = e.target.value; renderTasks(); });
   $('task-priority-filter').addEventListener('change', function (e) { priorityFilter = e.target.value; renderTasks(); });
   $('propose-btn').addEventListener('click', function () {
@@ -1342,6 +1381,8 @@
     aiPending = null;
     suggestion = null;
     resetSyllabus();
+    goalMemory = null;
+    try { localStorage.removeItem(goalKey()); } catch (e) { /* storage blocked */ }
     $('task-search').value = '';
     statusFilter = 'all';
     courseFilter = 'all';
