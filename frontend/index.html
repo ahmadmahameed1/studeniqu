@@ -190,6 +190,24 @@
       <p class="muted small">הרשימה מתעדכנת בזמן אמת: פתק שנוסף בטלפון או בלשונית אחרת מופיע כאן מיד, בלי רענון.</p>
     </section>
 
+    <section class="card log-card" aria-labelledby="log-title">
+      <h2 id="log-title" tabindex="-1"><span class="icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.800"/></svg></span>היסטוריית למידה</h2>
+      <form id="log-form" class="log-form" autocomplete="off" novalidate aria-label="דיווח על למידה">
+        <label>מה למדתי<select id="log-task"></select></label>
+        <label>תאריך הלמידה<input id="log-date" type="date" required></label>
+        <label>כמה דקות<input id="log-minutes" type="number" min="1" max="720" step="1" inputmode="numeric" required placeholder="לדוגמה: 45"></label>
+        <button type="submit" class="btn primary">הוספה להיסטוריה</button>
+      </form>
+      <p id="log-status" class="log-status" role="status"></p>
+      <p id="log-week"></p>
+      <p id="log-courses" class="muted"></p>
+      <details id="log-details">
+        <summary>14 הימים האחרונים</summary>
+        <div id="log-days"></div>
+      </details>
+      <p class="muted small">הזמן הוא לפי הדיווח שלך, ונשמר בדפדפן הזה.</p>
+    </section>
+
     <div id="replan-banner" class="banner" role="status" hidden>
       <span id="replan-text"></span>
       <button type="button" id="replan-btn" class="btn primary">להציע תכנון מחדש</button>
@@ -355,8 +373,8 @@
   <!-- Reset: nothing is deleted before the second click, on "delete everything" -->
   <dialog id="reset-dialog" class="dialog card" aria-labelledby="reset-title" aria-describedby="reset-what reset-keep">
     <h2 id="reset-title">איפוס הנתונים</h2>
-    <p id="reset-what">יימחקו לתמיד: כל המשימות, התוכנית המאושרת, הזמינות, הפתקים, מדידות הזמן וההישגים.</p>
-    <p id="reset-keep" class="muted">החשבון נשאר, עם אותם אימייל וסיסמה. אפשר להוריד קודם גיבוי. הפתקים וההישגים לא נכללים בו.</p>
+    <p id="reset-what">יימחקו לתמיד: כל המשימות, התוכנית המאושרת, הזמינות, הפתקים, מדידות הזמן, היסטוריית הלמידה וההישגים.</p>
+    <p id="reset-keep" class="muted">החשבון נשאר, עם אותם אימייל וסיסמה. אפשר להוריד קודם גיבוי. הפתקים, היסטוריית הלמידה וההישגים לא נכללים בו.</p>
     <p id="reset-status" class="muted" role="status"></p>
     <div class="form-actions">
       <button type="button" id="reset-cancel" class="btn primary" autofocus>ביטול</button>
@@ -386,6 +404,7 @@
   <script src="js/search.js"></script>
   <script src="js/excel.js"></script>
   <script src="js/syllabus.js"></script>
+  <script src="js/studylog.js"></script>
   <script src="js/suggest.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/metrics.js"></script>

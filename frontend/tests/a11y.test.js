@@ -259,6 +259,33 @@
       ok(active() !== sel, 'list was re-rendered (new element)');
     });
 
+    record('app: study history explains a mistake, adds and deletes an entry, and keeps focus', function () {
+      var KEY = 'studeniqu.studylog.guest', old = localStorage.getItem(KEY);
+      var submit = function (minutes) { $('log-minutes').value = minutes; $('log-form').requestSubmit(); };
+      try {
+        localStorage.removeItem(KEY);
+        submit('');
+        eq([active().id, $('log-minutes').getAttribute('aria-invalid')], ['log-minutes', 'true']);
+        ok(/1 ל-720/.test($('log-status').textContent));
+        var option = $('log-task').options[1];
+        $('log-task').value = option.value;
+        submit('90');
+        eq($('log-minutes').getAttribute('aria-invalid'), 'false');
+        eq(JSON.parse(localStorage.getItem(KEY)).length, 1);
+        ok(/1 שע׳ 30 דק׳/.test($('log-week').textContent), $('log-week').textContent);
+        var item = doc.querySelector('#log-days li');
+        eq(item.querySelector('.log-name').textContent, option.textContent);
+        $('log-details').open = true;
+        eq(A.audit(doc), []);
+        item.querySelector('button').click();
+        eq([doc.querySelectorAll('#log-days li').length, active().id], [0, 'log-title']);
+      } finally {
+        $('log-task').value = '';
+        $('log-details').open = false;
+        if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old);
+      }
+    });
+
     record('app: ticking a subtask keeps keyboard focus on it', function () {
       var cb = doc.querySelector('#task-list .subtasks input[type="checkbox"]');
       var k = cb.getAttribute('data-focus');
