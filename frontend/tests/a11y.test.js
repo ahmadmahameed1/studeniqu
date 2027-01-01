@@ -292,6 +292,9 @@
         mark(id, was);
         mark(id, 'done');
         ok(!/היעד השבועי/.test($('toast-text').textContent), 'not announced twice');
+        localStorage.removeItem(KEY); // the data was reset in another tab
+        mark(id, was);
+        ok($('goal-bar').hidden, 'a deleted goal does not come back');
       } finally {
         mark(id, was);
         choose('');

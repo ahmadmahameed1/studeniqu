@@ -983,8 +983,7 @@
     return Goal.clean(data);
   }
   function goalSave(goal) {
-    goalMemory = goal;
-    try { localStorage.setItem(goalKey(), JSON.stringify(goal)); } catch (e) { /* works for this visit */ }
+    try { localStorage.setItem(goalKey(), JSON.stringify(goal)); goalMemory = null; } catch (e) { goalMemory = goal; } // works for this visit
   }
 
   /* Shows the goal. Returns the success message when it was reached now, or ''. */
