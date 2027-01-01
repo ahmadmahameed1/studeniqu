@@ -3,6 +3,7 @@
   'use strict';
 
   var P = root.Studeniqu.planner;
+  var Pr = root.Studeniqu.priority;
   var I = root.Studeniqu.i18n;
   function tr(key, values) { return I.t(key, values); }
   var STATUSES = ['todo', 'doing', 'done'];
@@ -14,7 +15,7 @@
     sample.courses.forEach(function (c) { courseName[c.id] = c.name; });
     return {
       tasks: sample.tasks.map(function (t) {
-        return {
+        return Pr.set({
           id: t.id,
           title: tr(t.title),
           course: courseName[t.courseId] ? tr(courseName[t.courseId]) : '',
@@ -22,7 +23,7 @@
           estHours: t.estHours,
           status: t.status,
           subtasks: t.subtasks.map(function (s) { return { title: tr(s.title), done: !!s.done }; })
-        };
+        }, t.priority);
       }),
       availability: Object.assign({}, sample.availability),
       approvedPlan: null,
@@ -106,7 +107,7 @@
       seen[id] = true;
       var est = t.estHours == null || t.estHours === '' ? null : Number(t.estHours);
       if (est !== null && !(est >= 0 && est <= 200)) fail(tr('למשימה "{title}" יש משך לא תקין.', { title: title }));
-      return {
+      return Pr.set({
         id: id,
         title: title,
         course: str(t.course, 80),
@@ -116,7 +117,7 @@
         subtasks: (Array.isArray(t.subtasks) ? t.subtasks : [])
           .filter(function (s) { return s && str(s.title, 120); })
           .map(function (s) { return { title: str(s.title, 120), done: s.done === true }; })
-      };
+      }, t.priority);
     });
 
     var availability = {};

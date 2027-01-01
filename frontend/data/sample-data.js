@@ -26,7 +26,7 @@
           { title: 'שאלה 3', done: false }
         ]
       },
-      { id: 'sample-2', title: 'בוחן אמצע', courseId: 'stat', dueInDays: 4, estHours: 5, status: 'todo', subtasks: [] },
+      { id: 'sample-2', title: 'בוחן אמצע', courseId: 'stat', dueInDays: 4, estHours: 5, status: 'todo', priority: 'high', subtasks: [] },
       {
         id: 'sample-3', title: 'עבודה סמינריונית', courseId: 'soc', dueInDays: 6, estHours: 12, status: 'todo',
         subtasks: [
@@ -37,7 +37,7 @@
         ]
       },
       { id: 'sample-4', title: 'דוח מעבדה', courseId: 'phys', dueInDays: -1, estHours: 2, status: 'todo', subtasks: [] },
-      { id: 'sample-5', title: 'קריאת פרק 4', courseId: 'hist', dueInDays: 3, estHours: null, status: 'todo', subtasks: [] },
+      { id: 'sample-5', title: 'קריאת פרק 4', courseId: 'hist', dueInDays: 3, estHours: null, status: 'todo', priority: 'low', subtasks: [] },
       { id: 'sample-6', title: 'תרגיל 2', courseId: 'ds', dueInDays: -5, estHours: 4, status: 'done', subtasks: [] }
     ]
   };

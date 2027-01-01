@@ -464,6 +464,9 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .task-meta .soon { color: var(--orange-ink); font-weight: 700; }
 .task-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .task-actions select { font-size: .85rem; min-height: 28px; padding: 3px 8px; border-radius: 999px; }
+/* The option text also says the level, so the color is never the only sign. */
+.task-actions select.priority.high { background-color: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 700; }
+.task-actions select.priority.low { color: var(--muted); }
 /* Searched text inside a task: dark text on --sun in light and dark mode (checked in a11y.test.js). */
 .task mark { background: var(--sun); color: var(--primary-text); border-radius: 3px; }
 .subtasks { list-style: none; padding: 0; margin: 8px 0 0; }
