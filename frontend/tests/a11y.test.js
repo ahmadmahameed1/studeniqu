@@ -218,6 +218,27 @@
       eq(stored(), undefined);
     });
 
+    record('app: the calendar title hides and shows the calendar and keeps the choice', function () {
+      var KEY = 'studeniqu.calendarHidden', before = win.localStorage.getItem(KEY);
+      var toggle = doc.getElementById('cal-toggle'), panel = doc.getElementById('cal-panel');
+      try {
+        if (panel.hidden) toggle.click();
+        eq(toggle.getAttribute('aria-expanded'), 'true');
+        toggle.focus();
+        toggle.click();
+        ok(panel.hidden, 'hidden');
+        eq(panel.getBoundingClientRect().height, 0, 'takes no room');
+        eq(toggle.getAttribute('aria-expanded'), 'false');
+        eq(doc.activeElement.id, 'cal-toggle', 'focus stays on the button');
+        eq(win.localStorage.getItem(KEY), '1', 'the choice is kept');
+        toggle.click();
+        ok(!panel.hidden, 'shown again');
+        eq(win.localStorage.getItem(KEY), '0');
+      } finally {
+        if (before === null) win.localStorage.removeItem(KEY); else win.localStorage.setItem(KEY, before);
+      }
+    });
+
     record('app: calendar days are named buttons that open the day and keep focus', function () {
       var C = win.Studeniqu.calendar;
       var total = 0;

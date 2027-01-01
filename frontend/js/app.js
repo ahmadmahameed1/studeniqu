@@ -815,6 +815,14 @@
     })));
   }
 
+  /* The title shows or hides the calendar; the choice stays in this browser. */
+  var CAL_KEY = 'studeniqu.calendarHidden';
+  function showCalendar(show) {
+    $('cal-panel').hidden = !show;
+    $('cal-toggle').setAttribute('aria-expanded', String(show));
+  }
+  function calendarHidden() { try { return localStorage.getItem(CAL_KEY) === '1'; } catch (e) { return false; } }
+
   function moveCalendar(month) { calMonth = month; calDay = null; renderCalendar(); }
 
   function renderReplan() {
@@ -1053,6 +1061,12 @@
 
   /* ---------- wiring ---------- */
 
+  showCalendar(!calendarHidden());
+  $('cal-toggle').addEventListener('click', function () {
+    var show = $('cal-panel').hidden;
+    showCalendar(show);
+    try { localStorage.setItem(CAL_KEY, show ? '0' : '1'); } catch (e) { /* storage blocked: works for this visit */ }
+  });
   $('cal-prev').addEventListener('click', function () { moveCalendar(Cal.shiftMonth(calMonth || Cal.monthOf(today()), -1)); });
   $('cal-next').addEventListener('click', function () { moveCalendar(Cal.shiftMonth(calMonth || Cal.monthOf(today()), 1)); });
   $('cal-now').addEventListener('click', function () { moveCalendar(null); moveFocus('cal-next'); }); // this button is now disabled
