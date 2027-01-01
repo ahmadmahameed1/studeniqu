@@ -53,6 +53,15 @@
     eq(A.newlyEarned(list, { first: '2027-01-02' }), []);
   });
 
+  test('achievements: "all done" badges need a task finished now, not a deleted one', function () {
+    var state = { tasks: [task('a', '2027-01-11', 'done', { course: 'X' }), task('b', '2027-01-12', 'done', { course: 'X' })] };
+    eq(earned(A.evaluate(state, {}, T, {}, false)), ['first'], 'the last open task was deleted');
+    eq(earned(A.evaluate(state, {}, T, {}, true)), ['first', 'course', 'week']);
+    eq(earned(A.evaluate(state, {}, T, { course: T }, false)), ['first', 'course'], 'kept');
+    eq([A.finishedNow({ a: T }, { a: T }), A.finishedNow({ a: T, b: T }, { a: T }), A.finishedNow({ a: T }, { a: T, b: T }), A.finishedNow(undefined, {})],
+      [[], [], ['b'], []]);
+  });
+
   test('achievements: completion dates are noted when a task turns done, not for old data', function () {
     var r1 = A.trackCompletions([task('a', '2027-01-20', 'todo'), task('old', '2027-01-01', 'done')], {}, {}, T);
     eq(r1.log, {}, 'first look: nothing dated');

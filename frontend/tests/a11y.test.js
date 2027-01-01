@@ -418,6 +418,46 @@
       });
     });
 
+    record('app: deleting the last open task is not celebrated, and finishing it is', function () {
+      var KEY = 'studeniqu.achievements.guest', old = localStorage.getItem(KEY);
+      var P = win.Studeniqu.planner, t0 = P.toISO(new Date());
+      var add = function (title) {
+        $('task-title').value = title;
+        $('task-course').value = 'קורס בדיקה';
+        $('task-due').value = t0;
+        $('task-form').requestSubmit();
+      };
+      var item = function (title) {
+        return Array.prototype.filter.call(doc.querySelectorAll('#task-list > li'), function (li) { return li.querySelector('.task-title').textContent === title; })[0];
+      };
+      var finish = function (title) {
+        var s = item(title).querySelector('[data-focus^="status-"]');
+        s.value = 'done';
+        s.dispatchEvent(new win.Event('change'));
+      };
+      try {
+        add('א'); add('ב'); add('ג');
+        finish('א'); finish('ב');
+        var store = JSON.parse(localStorage.getItem(KEY));
+        store.earned = { first: t0, early: t0, steps: t0, planner: t0 };
+        store.weekCelebrated = null;
+        localStorage.setItem(KEY, JSON.stringify(store));
+        $('toast-close').click();
+        for (var li; (li = doc.querySelector('#task-list > li:not(.done)'));) {
+          li.querySelector('.task-actions .danger').click();
+          eq($('toast-text').textContent, '', 'after a deletion');
+        }
+        add('ד');
+        finish('ד');
+        var text = $('toast-text').textContent;
+        ok(/השלמת את כל המשימות של השבוע/.test(text) && /קורס סגור/.test(text), text);
+      } finally {
+        $('toast-close').click();
+        $('sample-btn').click();
+        if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old);
+      }
+    });
+
     record('app: Hebrew right-to-left layout is kept', function () {
       eq(win.getComputedStyle(doc.body).direction, 'rtl');
       var skip = doc.querySelector('.skip-link');

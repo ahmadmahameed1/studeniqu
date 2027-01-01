@@ -1018,17 +1018,21 @@
     stored = stored || {};
     var tracked = ACH.trackCompletions(state.tasks, stored.seen || {}, stored.log || {}, t0);
     var kept = stored.earned || {};
-    var list = ACH.evaluate(state, tracked.log, t0, kept);
+    var finished = ACH.finishedNow(stored.log, tracked.log); // empty after a deletion or a changed date
+    var list = ACH.evaluate(state, tracked.log, t0, kept, first || finished.length > 0);
     var fresh = ACH.newlyEarned(list, kept);
     var week = ACH.weekProgress(state.tasks, tracked.log, t0);
     var earned = {};
     Object.keys(kept).forEach(function (id) { earned[id] = kept[id]; });
     fresh.forEach(function (b) { earned[b.id] = t0; });
     var weekDone = week.due > 0 && week.done === week.due;
-    var celebrateWeek = !first && weekDone && stored.weekCelebrated !== week.start;
+    var celebrateWeek = !first && weekDone && stored.weekCelebrated !== week.start && finished.some(function (id) {
+      var due = findTask(id).due;
+      return due >= week.start && due <= week.end;
+    });
     try {
       localStorage.setItem(achKey(), JSON.stringify({ seen: tracked.seen, log: tracked.log, earned: earned,
-        weekCelebrated: weekDone ? week.start : stored.weekCelebrated || null }));
+        weekCelebrated: celebrateWeek || (first && weekDone) ? week.start : stored.weekCelebrated || null }));
     } catch (e) { /* storage blocked: the card still shows, nothing is remembered */ }
 
     var count = list.filter(function (b) { return b.earned; }).length;
