@@ -325,6 +325,23 @@
       eq(active().id, 'tasks-title');
     });
 
+    record('app: a snoozed notification leaves the list, keeps focus in the panel and can be shown again', function () {
+      $('notif-btn').click();
+      var count = function () { return doc.querySelectorAll('#notif-list > li').length; };
+      var before = count();
+      var button = doc.querySelector('#notif-list .notif-snooze');
+      ok(A.accessibleName(button).length > button.textContent.length, 'the button names its notification');
+      button.click();
+      eq(count(), before - 1);
+      eq(active().id, 'notif-title');
+      ok(!$('notif-snoozed').hidden);
+      eq(A.audit(doc), []);
+      $('notif-wake').click();
+      eq(count(), before);
+      ok($('notif-snoozed').hidden);
+      $('notif-close').click();
+    });
+
     record('app: skip link is first, appears on focus and leads to <main>', function () {
       var skip = doc.querySelector('.skip-link');
       ok(skip.getBoundingClientRect().bottom <= 0, 'hidden before focus');

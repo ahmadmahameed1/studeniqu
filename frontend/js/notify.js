@@ -114,6 +114,31 @@
     return next;
   }
 
+  /* Snoozed notifications: { id: first day it shows again }. Invalid entries are dropped. */
+  function cleanSnoozed(map) {
+    var next = {};
+    if (!map || typeof map !== 'object') return next;
+    Object.keys(map).forEach(function (id) { if (/^\d{4}-\d{2}-\d{2}$/.test(map[id])) next[id] = map[id]; });
+    return next;
+  }
+
+  /* A new map with this id hidden until tomorrow. Entries that are over are dropped, so storage stays small. */
+  function snooze(map, id, today) {
+    var clean = cleanSnoozed(map), next = {};
+    Object.keys(clean).forEach(function (k) { if (clean[k] > today) next[k] = clean[k]; });
+    next[id] = S.planner.addDays(today, 1);
+    return next;
+  }
+
+  /* The notifications that are not snoozed today. */
+  function awake(list, map, today) {
+    var clean = cleanSnoozed(map);
+    return list.filter(function (n) { return !(clean[n.id] > today); });
+  }
+
+  /* On the due day itself there is no "tomorrow" to wait for. */
+  function canSnooze(n) { return n.kind !== 'today'; }
+
   /* Text for the bell button, read by screen readers. */
   function bellLabel(count) {
     if (!count) return tr('התראות, אין התראות חדשות');
@@ -129,6 +154,10 @@
     build: build,
     unreadCount: unreadCount,
     markRead: markRead,
+    cleanSnoozed: cleanSnoozed,
+    snooze: snooze,
+    awake: awake,
+    canSnooze: canSnooze,
     bellLabel: bellLabel
   };
 })(this);
