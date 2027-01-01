@@ -1449,6 +1449,20 @@
     dataMsg(tr('קובץ ה-CSV עם המשימות ירד למחשב.'));
   });
 
+  /* The open due dates as a calendar file. It stays on the device; the student imports it into a calendar. */
+  $('ics-btn').addEventListener('click', function () {
+    var Ics = window.Studeniqu.ics;
+    var n = Ics.events(state.tasks).length;
+    if (!n) { dataMsg(tr('אין משימות פתוחות עם מועד הגשה לייצוא.')); return; }
+    var text = Ics.build(state.tasks, new Date(), 'STUDENIQU', function (t) {
+      return (t.estHours ? [tr('משך משוער (שעות)') + ': ' + t.estHours] : []).concat((t.subtasks || []).map(function (s) {
+        return (s.done ? '✓ ' : '○ ') + s.title;
+      })).join('\n');
+    });
+    download(text, Ics.TYPE, 'studeniqu-' + today() + '.ics');
+    dataMsg(tr('קובץ היומן ירד למחשב. מספר המועדים בו: {n}. אפשר לייבא אותו ל-Google Calendar, ל-Outlook או ליומן של Apple.', { n: n }));
+  });
+
   function backup() {
     download(JSON.stringify(Data.toExport(state), null, 2), 'application/json', 'studeniqu-backup-' + today() + '.json');
     return tr('קובץ הגיבוי ירד למחשב. אפשר לטעון אותו ב"שחזור מגיבוי".');
