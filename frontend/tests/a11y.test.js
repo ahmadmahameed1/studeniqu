@@ -308,6 +308,26 @@
       }
     });
 
+    record('app: the charts title hides and shows the charts and keeps the choice', function () {
+      var KEY = 'studeniqu.chartsPrefs', before = win.localStorage.getItem(KEY);
+      var toggle = doc.getElementById('charts-toggle'), body = doc.getElementById('charts-body');
+      try {
+        if (body.hidden) toggle.click();
+        ok(body.querySelector('svg, table, p'), 'charts are drawn');
+        toggle.focus();
+        toggle.click();
+        ok(body.hidden && doc.getElementById('charts-controls').hidden, 'charts and the table option are hidden');
+        eq(toggle.getAttribute('aria-expanded'), 'false');
+        eq(doc.activeElement.id, 'charts-toggle', 'focus stays on the button');
+        eq(JSON.parse(win.localStorage.getItem(KEY)).show, false, 'the choice is kept');
+        toggle.click();
+        ok(!body.hidden && !doc.getElementById('charts-controls').hidden, 'shown again');
+        eq(toggle.getAttribute('aria-expanded'), 'true');
+      } finally {
+        if (before === null) win.localStorage.removeItem(KEY); else win.localStorage.setItem(KEY, before);
+      }
+    });
+
     record('app: calendar days are named buttons that open the day and keep focus', function () {
       var C = win.Studeniqu.calendar;
       var total = 0;

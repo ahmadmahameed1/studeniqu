@@ -234,7 +234,6 @@
 
     /* ---------- charts ---------- */
     'גרפים': 'Charts',
-    'הצגת גרפים': 'Show charts',
     'תצוגת טבלה': 'Show as tables',
     'שעות מתוכננות לפי יום': 'Planned hours by day',
     '(התוכנית המאושרת; הרקע = שעות פנויות)': '(approved plan; background = free hours)',
