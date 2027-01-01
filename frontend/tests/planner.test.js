@@ -315,6 +315,36 @@
     eq(S.matchParts('', 'x'), []);
   });
 
+  var COURSE_TASKS = [
+    task('a', TODAY, 1, { title: 'א', course: 'סטטיסטיקה' }),
+    task('b', TODAY, 1, { title: 'ב', course: 'English B' }),
+    task('c', TODAY, 1, { title: 'ג', course: ' english b ' }),
+    task('d', TODAY, 1, { title: 'ד', course: '' }),
+    task('e', TODAY, 1, { title: 'ה', course: 'none' })
+  ];
+
+  test('course filter: one option per course, with counts that follow the search', function () {
+    var all = S.courseOptions(COURSE_TASKS, COURSE_TASKS);
+    eq(all[0], { value: 'all', label: 'כל הקורסים', count: 5 });
+    eq(all[all.length - 1], { value: 'none', label: 'ללא קורס', count: 1 });
+    eq(all.filter(function (o) { return o.label === 'English B'; }), [{ value: 'c:english b', label: 'English B', count: 2 }]);
+    eq(all.length, 5);
+    var searched = S.courseOptions(COURSE_TASKS, COURSE_TASKS.slice(0, 1));
+    eq(searched.length, 5);
+    eq(searched.map(function (o) { return o.count; }).reduce(function (a, b) { return a + b; }, 0), 2); // "all" and one course
+  });
+
+  test('course filter: shows only the chosen course, or tasks without one', function () {
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'all')), ['א', 'ב', 'ג', 'ד', 'ה']);
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'c:english b')), ['ב', 'ג']);
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'none')), ['ד']);
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'c:none')), ['ה']); // a course that is really named "none"
+  });
+
+  test('course filter: no "without a course" option when every task has one', function () {
+    eq(S.courseOptions(COURSE_TASKS.slice(0, 1), []).map(function (o) { return o.value; }), ['all', 'c:סטטיסטיקה']);
+  });
+
   var STATUS_TASKS = [
     task('a', '2026-11-20', 1, { title: 'באיחור', status: 'todo' }),
     task('b', '2026-11-25', 1, { title: 'לביצוע', status: 'todo' }),
@@ -378,6 +408,61 @@
     eq(ids(S.sortTasks(SORT_TASKS, 'hours', TODAY)), ['c', 'e', 'a', 'b', 'd']);
     var half = task('f', '2026-11-24', 8, { subtasks: [{ title: 'x', done: true }, { title: 'y', done: false }] });
     eq(ids(S.sortTasks(SORT_TASKS.concat([half]), 'hours', TODAY, P.remainingHours)), ['c', 'f', 'e', 'a', 'b', 'd']);
+  });
+
+  var Pr = window.Studeniqu.priority;
+
+  test('priority: normal is the default and is not stored on the task', function () {
+    var t = { id: 'a' };
+    eq(Pr.of(t), 'normal');
+    eq(Pr.set(t, 'high'), { id: 'a', priority: 'high' });
+    eq(Pr.set(t, 'normal'), { id: 'a' });
+    eq(Pr.set(t, 'urgent!'), { id: 'a' });
+  });
+
+  test('priority: levels are kept per task and put back after loading', function () {
+    var map = Pr.toMap([{ id: 'a', priority: 'high' }, { id: 'b' }, { id: 'c', priority: 'low' }]);
+    eq(map, { a: 'high', c: 'low' });
+    var loaded = [{ id: 'a' }, { id: 'b' }, { id: 'c', priority: 'high' }, { id: 'toString' }];
+    Pr.applyMap(loaded, map);
+    eq(loaded, [{ id: 'a', priority: 'high' }, { id: 'b' }, { id: 'c', priority: 'high' }, { id: 'toString' }]);
+    Pr.applyMap(loaded, null);
+    Pr.applyMap(loaded, { b: 'nonsense' });
+    eq(loaded[1], { id: 'b' });
+  });
+
+  test('priority: kept in backup and restore, and an unknown value becomes normal', function () {
+    var file = { app: 'studeniqu', version: 1, availability: {}, tasks: [
+      { id: 'a', title: 'x', due: TODAY, priority: 'low' }, { id: 'b', title: 'y', due: TODAY, priority: 5 }, { id: 'c', title: 'z', due: TODAY }
+    ] };
+    var back = D.parseImport(D.toExport(D.parseImport(file)));
+    eq(back.tasks.map(function (t) { return t.priority; }), ['low', undefined, undefined]);
+  });
+
+  test('sort: by priority, then due date; done tasks last in both orders', function () {
+    var list = [
+      task('n1', '2026-11-25', 1, {}), task('l', '2026-11-20', 1, { priority: 'low' }), task('h', '2026-11-28', 1, { priority: 'high' }),
+      task('n2', '2026-11-24', 1, {}), task('x', '2026-11-20', 1, { priority: 'high', status: 'done' })
+    ];
+    eq(ids(S.sortTasks(list, 'priority', TODAY)), ['h', 'n2', 'n1', 'l', 'x']);
+    eq(ids(S.sortTasks(list, 'priority', TODAY, null, true)), ['l', 'n2', 'n1', 'h', 'x']);
+  });
+
+  test('sort: reversed flips the order, but done tasks and missing values stay last', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'due', TODAY, null, true)), ['b', 'e', 'a', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'course', TODAY, null, true)), ['b', 'a', 'e', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'title', TODAY, null, true)), ['e', 'c', 'b', 'a', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'hours', TODAY, null, true)), ['b', 'a', 'e', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'smart', TODAY, null, true)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: every sort except "smart" has a text for both orders', function () {
+    S.SORT_OPTIONS.forEach(function (o) {
+      var normal = S.sortOrderText(o.value, false), reversed = S.sortOrderText(o.value, true);
+      if (o.value === 'smart') eq([normal, reversed], ['', '']);
+      else eq([!!normal, !!reversed, normal !== reversed], [true, true, true]);
+    });
+    eq(S.sortOrderText('due', true), 'מהמאוחר למוקדם');
   });
 
   test('sort: returns a copy and leaves the input unchanged', function () {

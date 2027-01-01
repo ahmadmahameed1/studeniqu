@@ -1,4 +1,4 @@
-/* STUDENIQU search: filter tasks by title, course or subtask and by status, and sort them. Pure, no DOM. */
+/* STUDENIQU search: filter tasks by title, course or subtask, by course and by status, and sort them. Pure, no DOM. */
 (function (root) {
   'use strict';
 
@@ -39,6 +39,37 @@
     }
     if (from < full.length) parts.push({ text: full.slice(from), hit: false });
     return parts;
+  }
+
+  /* Filter value of a task's course. The prefix keeps a course named "all" or "none" apart from those values. */
+  function courseKey(task) {
+    var name = normalize(task.course);
+    return name ? 'c:' + name : 'none';
+  }
+
+  /*
+   * Options of the course filter: [{ value, label, count }]. "all" first, then the courses by name,
+   * then "none" when some task has no course. Courses come from all tasks; counts come from the
+   * matching ones (after the search), so a course never disappears while typing.
+   */
+  function courseOptions(tasks, matching) {
+    var byKey = {};
+    var counts = {};
+    tasks.forEach(function (t) {
+      var k = courseKey(t);
+      if (k !== 'none' && !byKey[k]) byKey[k] = { value: k, label: String(t.course).trim() };
+    });
+    matching.forEach(function (t) { var k = courseKey(t); counts[k] = (counts[k] || 0) + 1; });
+    var list = Object.keys(byKey).map(function (k) { return byKey[k]; })
+      .sort(function (a, b) { return compareText(a.label, b.label); });
+    if (tasks.some(function (t) { return courseKey(t) === 'none'; })) list.push({ value: 'none', label: tr('ללא קורס') });
+    list.forEach(function (o) { o.count = counts[o.value] || 0; });
+    return [{ value: 'all', label: tr('כל הקורסים'), count: matching.length }].concat(list);
+  }
+
+  /* Returns the tasks of one course. "all" returns every task. The input array is not changed. */
+  function filterByCourse(tasks, value) {
+    return tasks.filter(function (t) { return value === 'all' || courseKey(t) === value; });
   }
 
   /* Status filters, in the order they are shown. "overdue" is any open task past its due date. */
@@ -87,9 +118,24 @@
     { value: 'smart', label: 'חכם (באיחור קודם, ואז לפי מועד)' },
     { value: 'due', label: 'מועד הגשה' },
     { value: 'course', label: 'קורס' },
+    { value: 'priority', label: 'עדיפות' },
     { value: 'title', label: 'שם המשימה' },
-    { value: 'hours', label: 'שעות שנותרו (הכי הרבה קודם)' }
+    { value: 'hours', label: 'שעות שנותרו' }
   ];
+
+  /* The order each sort shows: [normal, reversed]. "smart" has one order only. */
+  var SORT_ORDERS = {
+    due: ['מהמוקדם למאוחר', 'מהמאוחר למוקדם'],
+    course: ['לפי האלף-בית', 'בסדר אלף-בית הפוך'],
+    priority: ['מהגבוהה לנמוכה', 'מהנמוכה לגבוהה'],
+    title: ['לפי האלף-בית', 'בסדר אלף-בית הפוך'],
+    hours: ['מהרבה למעט', 'ממעט להרבה']
+  };
+
+  /* Text of the current order, or '' when the sort cannot be reversed. */
+  function sortOrderText(by, reversed) {
+    return SORT_ORDERS[by] ? tr(SORT_ORDERS[by][reversed ? 1 : 0]) : '';
+  }
 
   function compareText(a, b) {
     return String(a || '').localeCompare(String(b || ''), root.Studeniqu.i18n.lang());
@@ -105,8 +151,11 @@
    * Returns a sorted copy of the tasks. Done tasks always go last. Ties are broken by due date,
    * then by title, so the order is always the same. hoursFn(task) gives the hours left (for "hours");
    * without it the estimate is used. An unknown sort value falls back to "smart".
+   * "reversed" flips the chosen order only: done tasks and tasks without a due date (or a course)
+   * stay last, and "smart" does not change.
    */
-  function sortTasks(tasks, by, todayISO, hoursFn) {
+  function sortTasks(tasks, by, todayISO, hoursFn, reversed) {
+    var sign = reversed ? -1 : 1;
     var hours = hoursFn || function (t) { return t.estHours > 0 ? t.estHours : 0; };
     return tasks.slice().sort(function (a, b) {
       var ad = a.status === 'done', bd = b.status === 'done';
@@ -114,12 +163,16 @@
       var c = 0;
       if (by === 'course') {
         if (!a.course !== !b.course) return a.course ? -1 : 1; // tasks without a course go last
-        c = compareText(a.course, b.course);
+        c = sign * compareText(a.course, b.course);
+      } else if (by === 'priority') {
+        c = sign * (root.Studeniqu.priority.rank(a) - root.Studeniqu.priority.rank(b));
       } else if (by === 'title') {
-        c = compareText(a.title, b.title);
+        c = sign * compareText(a.title, b.title);
       } else if (by === 'hours') {
-        c = hours(b) - hours(a);
-      } else if (by !== 'due') {
+        c = sign * (hours(b) - hours(a));
+      } else if (by === 'due') {
+        c = a.due && b.due ? sign * compareDue(a, b) : 0; // a missing date is handled below
+      } else {
         var ao = isOverdue(a, todayISO), bo = isOverdue(b, todayISO);
         if (ao !== bo) return ao ? -1 : 1;
       }
@@ -131,11 +184,14 @@
   root.Studeniqu.search = {
     filterTasks: filterTasks,
     matchParts: matchParts,
+    courseOptions: courseOptions,
+    filterByCourse: filterByCourse,
     STATUS_FILTERS: STATUS_FILTERS,
     filterByStatus: filterByStatus,
     statusCounts: statusCounts,
     resultText: resultText,
     SORT_OPTIONS: SORT_OPTIONS,
+    sortOrderText: sortOrderText,
     sortTasks: sortTasks
   };
 })(window);

@@ -1,4 +1,4 @@
-/* Export to Excel: the tasks and the approved plan as a real .xlsx file, in the app's language.
+/* Export to Excel: the tasks and the approved plan as a real .xlsx file, and the tasks alone as .csv, in the app's language.
    Pure functions, no DOM access and no library: an .xlsx is a ZIP of small XML files. */
 (function (root) {
   'use strict';
@@ -24,9 +24,32 @@
     return p ? Date.UTC(+p[1], p[2] - 1, +p[3]) / 86400000 + 25569 : null;
   }
 
+  function byDue(tasks) {
+    return tasks.slice().sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+  }
+
+  /* One CSV cell. A text that a spreadsheet would run as a formula gets a leading apostrophe; quotes are doubled. */
+  function csvCell(value) {
+    var text = value == null ? '' : String(value);
+    if (typeof value === 'string' && /^\s*[=+\-@]/.test(text)) text = "'" + text;
+    return /[",;\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  /* The task table as CSV, by due date. Dates are YYYY-MM-DD; the BOM makes Excel read Hebrew and Arabic correctly. */
+  function csv(state) {
+    var Pr = root.Studeniqu.priority;
+    var rows = [[tr('שם המשימה'), tr('קורס'), tr('מועד הגשה'), tr('משך משוער (שעות)'), tr('סטטוס'), tr('עדיפות'), tr('תתי-משימות')]];
+    byDue(state.tasks).forEach(function (t) {
+      var level = Pr.LEVELS.filter(function (l) { return l.value === Pr.of(t); })[0];
+      rows.push([t.title, t.course || '', t.due || '', t.estHours, tr(STATUS[t.status] || STATUS.todo), tr(level.label),
+        (t.subtasks || []).map(function (s) { return (s.done ? '✓ ' : '○ ') + s.title; }).join('; ')]);
+    });
+    return '\uFEFF' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+  }
+
   /* The two sheets as rows of cells: a string, { date }, { number } or { sum }. */
   function sheets(state) {
-    var tasks = state.tasks.slice().sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+    var tasks = byDue(state.tasks);
     var list = {
       name: tr('משימות ומועדים'), widths: [34, 22, 14, 18, 14, 44],
       head: [tr('שם המשימה'), tr('קורס'), tr('מועד הגשה'), tr('משך משוער (שעות)'), tr('סטטוס'), tr('תתי-משימות')],
@@ -154,5 +177,5 @@
   /* The bytes of the .xlsx file. */
   function workbook(state) { return zip(files(state)); }
 
-  root.Studeniqu.excel = { TYPE: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sheets: sheets, files: files, workbook: workbook };
+  root.Studeniqu.excel = { TYPE: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sheets: sheets, files: files, workbook: workbook, csv: csv };
 })(window);

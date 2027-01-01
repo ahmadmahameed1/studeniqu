@@ -15,7 +15,7 @@
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var HEBREW = /[\u05D0-\u05EA]/;
   var ATTRS = ['placeholder', 'aria-label', 'title'];
-  var MAX_MADE = 1000;
+  var MAX_MADE = 3000; // well above the number of texts in the dictionaries, or a message on screen could be forgotten
 
   var dicts = { he: {}, en: {}, ar: {} };
   var lang = 'he';

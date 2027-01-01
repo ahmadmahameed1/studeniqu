@@ -99,7 +99,7 @@
 
   /* ---------- tests on the real app (iframe) ---------- */
 
-  var KEYS = ['studeniqu.lang', 'studeniqu.v1', 'studeniqu.chartsPrefs'];
+  var KEYS = ['studeniqu.lang', 'studeniqu.v1', 'studeniqu.chartsPrefs', 'studeniqu.priority.guest'];
   var saved = {};
   function backup() { KEYS.forEach(function (k) { saved[k] = localStorage.getItem(k); localStorage.removeItem(k); }); }
   function restore() { KEYS.forEach(function (k) { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); }); }
@@ -148,6 +148,105 @@
       eq(A.accessibleName(mark.closest('li').querySelector('input')), sub);
       search('');
       eq(doc.querySelectorAll('#task-list mark').length, 0);
+    });
+
+    record('app: course filter has a name, filters the list and keeps focus', function () {
+      var select = doc.getElementById('task-course-filter');
+      var count = function () { return doc.querySelectorAll('#task-list > li').length; };
+      var pick = function (v) { select.value = v; select.dispatchEvent(new win.Event('change')); };
+      var before = count();
+      var course = Array.prototype.filter.call(select.options, function (o) { return o.value.indexOf('c:') === 0; })[0];
+      var expected = Number(course.textContent.match(/\((\d+)\)$/)[1]);
+      ok(A.accessibleName(select).indexOf('סינון לפי קורס') !== -1, 'accessible name');
+      select.focus();
+      pick(course.value);
+      eq(count(), expected);
+      ok(expected < before, 'the list is shorter');
+      ok(doc.activeElement === select, 'focus stays on the select');
+      pick('all');
+      eq(count(), before);
+    });
+
+    record('app: sort order button is named, flips the list, keeps focus and hides for "smart"', function () {
+      var select = doc.getElementById('task-sort');
+      var button = doc.getElementById('task-sort-dir');
+      var first = function () { return doc.querySelector('#task-list .task-title').textContent; };
+      var pick = function (v) { select.value = v; select.dispatchEvent(new win.Event('change')); };
+      ok(button.hidden, 'hidden for the smart sort');
+      pick('due');
+      ok(!button.hidden, 'shown for the due date sort');
+      ok(A.accessibleName(button).indexOf('מהמוקדם למאוחר') !== -1, 'the name has the visible order');
+      var earliest = first();
+      button.focus();
+      button.click();
+      ok(first() !== earliest, 'the order changed');
+      ok(A.accessibleName(button).indexOf('מהמאוחר למוקדם') !== -1, 'the name follows the order');
+      ok(doc.activeElement === button, 'focus stays on the button');
+      pick('smart');
+      ok(button.hidden, 'hidden again');
+    });
+
+    record('app: upcoming exams are listed, and editing one moves focus to the form', function () {
+      var items = doc.querySelectorAll('#exams-list li');
+      eq(items.length, 1, 'the sample data has one exam');
+      ok(doc.getElementById('exams-empty').hidden);
+      var title = items[0].querySelector('.exam-title').textContent;
+      var edit = items[0].querySelector('button');
+      ok(A.accessibleName(edit).indexOf(title) !== -1, 'the button names the exam');
+      edit.click();
+      eq(doc.activeElement.id, 'task-title');
+      eq(doc.activeElement.value, title);
+      doc.getElementById('task-cancel').click();
+    });
+
+    record('app: marking a priority keeps focus, is readable and is stored', function () {
+      var find = function () { return doc.querySelector('#task-list select.priority'); };
+      var hex = function (c) { return '#' + c.match(/\d+/g).slice(0, 3).map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join(''); };
+      var set = function (v) { var s = find(); s.focus(); s.value = v; s.dispatchEvent(new win.Event('change')); };
+      var k = find().getAttribute('data-focus');
+      var id = k.replace('priority-', '');
+      var stored = function () {
+        return JSON.parse(localStorage.getItem('studeniqu.priority.guest'))[id]; // the fake user has no id
+      };
+      set('high');
+      eq(key(), k);
+      eq(find().value, 'high');
+      var cs = win.getComputedStyle(find());
+      ok(A.contrastRatio(hex(cs.color), hex(cs.backgroundColor)) >= 4.5, 'contrast of the high level');
+      eq(stored(), 'high');
+      set('normal');
+      eq(stored(), undefined);
+    });
+
+    record('app: calendar days are named buttons that open the day and keep focus', function () {
+      var C = win.Studeniqu.calendar;
+      var total = 0;
+      var month = function () { return doc.getElementById('cal-month').textContent; };
+      var start = month();
+      // The sample tasks are near today, so they are in the previous, current or next month.
+      doc.getElementById('cal-prev').click();
+      for (var i = 0; i < 3; i++) {
+        Array.prototype.forEach.call(doc.querySelectorAll('#cal-body .cal-count'), function (c) { total += Number(c.textContent); });
+        if (i < 2) doc.getElementById('cal-next').click();
+      }
+      eq(total, doc.querySelectorAll('#task-list > li').length, 'every task is in the calendar');
+      doc.getElementById('cal-now').click();
+      eq(month(), start);
+      eq(key() || doc.activeElement.id, 'cal-next', 'focus is not lost on the disabled button');
+      eq(doc.querySelectorAll('#cal-body [aria-current="date"]').length, 1);
+      if (!doc.querySelector('#cal-body .cal-task')) doc.getElementById('cal-next').click();
+      var day = doc.querySelector('#cal-body .cal-task').closest('button');
+      var title = day.querySelector('.cal-task').textContent;
+      ok(A.accessibleName(day).indexOf(title) !== -1, 'the name has the task');
+      var k = day.getAttribute('data-focus');
+      day.focus();
+      day.click();
+      eq(key(), k);
+      eq(active().getAttribute('aria-pressed'), 'true');
+      ok(doc.getElementById('cal-detail').textContent.indexOf(title) !== -1, 'the day is open');
+      eq(A.audit(doc), []);
+      doc.getElementById('cal-now').click();
+      ok(C, 'module loaded');
     });
 
     record('app: changing a task status keeps keyboard focus on it', function () {

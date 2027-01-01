@@ -438,7 +438,9 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .sug .task-actions { margin-top: 10px; }
 
 .task-search { margin-top: 16px; }
-.task-sort { margin-top: 12px; max-width: 320px; }
+.task-selects { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }
+.task-selects label { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.task-selects select { width: 100%; text-overflow: ellipsis; }
 .status-filter { margin-top: 12px; }
 .status-filter-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .chip-option { min-height: 32px; padding: 4px 12px; border: 1px solid var(--control-border); border-radius: 999px; background: var(--card); cursor: pointer; }
@@ -462,6 +464,9 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .task-meta .soon { color: var(--orange-ink); font-weight: 700; }
 .task-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .task-actions select { font-size: .85rem; min-height: 28px; padding: 3px 8px; border-radius: 999px; }
+/* The option text also says the level, so the color is never the only sign. */
+.task-actions select.priority.high { background-color: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 700; }
+.task-actions select.priority.low { color: var(--muted); }
 /* Searched text inside a task: dark text on --sun in light and dark mode (checked in a11y.test.js). */
 .task mark { background: var(--sun); color: var(--primary-text); border-radius: 3px; }
 .subtasks { list-style: none; padding: 0; margin: 8px 0 0; }
@@ -531,6 +536,50 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
     --chart-muted: #D2B8A9;
   }
 }
+/* ---------- monthly calendar ---------- */
+.cal-card { margin-bottom: 16px; }
+.cal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+.cal-head h3 { margin: 0; }
+.cal-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.cal-nav .btn:disabled { opacity: .6; cursor: default; }
+.cal { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cal th { padding: 6px 2px; font-size: .85rem; font-weight: 600; color: var(--muted); text-align: center; }
+.cal td { height: 84px; padding: 3px; border: 1px solid var(--border); vertical-align: top; }
+.cal-out { background: var(--bg); }
+.cal-short, .cal-count { display: none; }
+.cal-num { display: block; padding: 2px 4px; font-weight: 600; font-size: .9rem; }
+.cal-today .cal-num { width: max-content; min-width: 1.9em; text-align: center; border-radius: 999px; background: var(--primary); color: var(--primary-text); }
+.cal-day { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; height: 100%; min-height: 76px; padding: 0 0 3px;
+  font: inherit; color: var(--text); text-align: start; background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.cal-day:hover { background: var(--chip); }
+.cal-day[aria-pressed="true"] { border-color: var(--control-border); background: var(--chip); }
+.cal-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; padding: 1px 6px; border-radius: 6px;
+  background: var(--peach-soft); border-inline-start: 3px solid var(--orange); }
+.cal-task.late { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 600; }
+.cal-task.done, .cal-row.done .cal-row-title { text-decoration: line-through; color: var(--muted); }
+.cal-more, .cal-hours { font-size: .75rem; padding: 0 6px; color: var(--muted); }
+.cal-detail { margin-top: 12px; }
+.cal-detail p { margin: 0; }
+.cal-detail h3 { margin-top: 0; }
+.cal-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.cal-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px;
+  border-radius: var(--radius-sm); background: var(--chip); border-inline-start: 4px solid var(--orange); overflow-wrap: anywhere; }
+.cal-row.late { border-color: var(--warn); }
+.cal-row.study { border-color: var(--teal); }
+.cal-row-title { font-weight: 600; }
+/* Narrow screens: no room for titles in a cell, so a day shows how many tasks it has; the titles are in the open day. */
+@media (max-width: 700px) {
+  .cal td { height: 58px; padding: 1px; }
+  .cal-day { min-height: 54px; align-items: center; }
+  .cal-task, .cal-more { display: none; }
+  .cal-count { display: block; min-width: 1.7em; text-align: center; font-size: .8rem; font-weight: 700; border-radius: 999px; background: var(--peach-soft); border: 1px solid var(--orange-ink); }
+  .cal-count.late { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+  .cal-count.done { background: none; color: var(--muted); border-color: var(--control-border); text-decoration: line-through; }
+  .cal-hours { padding: 0; font-size: .7rem; }
+  .cal-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cal-short { display: inline; }
+}
+
 .today-card { margin-bottom: 16px; }
 .today-card p { margin: 0; }
 .today-list { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
@@ -539,6 +588,20 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .today-list li.done .today-title { text-decoration: line-through; }
 .today-title { font-weight: 600; color: var(--text); }
 .today-meta { font-size: .9rem; color: var(--text); }
+
+/* ---------- upcoming exams ---------- */
+.exams-card { margin-bottom: 16px; }
+.exams-card p { margin: 0; }
+.exams-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.exams-list[hidden] { display: none; }
+.exams-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--chip); border-inline-start: 4px solid var(--orange); }
+.exams-list li.soon { border-inline-start-color: var(--warn); }
+.exam-when { min-width: 6.5em; font-weight: 700; }
+.soon .exam-when { color: var(--warn); }
+.exam-main { flex: 1 1 11em; min-width: 0; overflow-wrap: anywhere; }
+.exam-title { display: block; font-weight: 600; }
+.exam-meta { font-size: .9rem; }
 .charts-card { margin-bottom: 16px; }
 .charts-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .charts-head h2 { margin: 0; }

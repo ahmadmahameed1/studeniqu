@@ -40,6 +40,7 @@
     <div id="app-toolbar" class="toolbar" role="group" aria-label="נתונים" hidden>
       <button type="button" id="sample-btn" class="btn">טעינת נתוני דוגמה</button>
       <button type="button" id="excel-btn" class="btn">ייצוא לאקסל</button>
+      <button type="button" id="csv-btn" class="btn">ייצוא ל-CSV</button>
       <button type="button" id="export-btn" class="btn">גיבוי</button>
       <button type="button" id="import-btn" class="btn">שחזור מגיבוי</button>
       <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="קובץ גיבוי לשחזור">
@@ -123,10 +124,33 @@
       <div class="stat"><span class="stat-num" id="stat-hours">0</span><span class="stat-label">שעות בתוכנית המאושרת</span><span class="icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17ZM12 7.500V12l3 2"/></svg></span></div>
     </section>
 
+    <section class="card exams-card" aria-labelledby="exams-title">
+      <h2 id="exams-title"><span class="icon coral" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.500h8l4 4V20.500H6zM9 12h6M9 16h4"/></svg></span>מבחנים קרובים</h2>
+      <p id="exams-empty" class="muted">אין מבחנים קרובים. כדי שמבחן יופיע כאן, הוסיפו משימה עם מועד ועם המילה "מבחן" או "בוחן" בשם.</p>
+      <ul id="exams-list" class="exams-list" aria-labelledby="exams-title"></ul>
+    </section>
+
     <section class="card today-card" aria-labelledby="today-title">
       <h2 id="today-title"><span class="icon orange" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.500C10 5 7 4.5 3.5 4.500v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.500Zm0 0v13"/></svg></span>מה לומדים היום</h2>
       <p id="today-text" class="muted"></p>
       <ul id="today-list" class="today-list"></ul>
+    </section>
+
+    <section class="card cal-card" aria-labelledby="cal-title">
+      <h2 id="cal-title"><span class="icon lilac" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></svg></span>לוח שנה חודשי</h2>
+      <div class="cal-head">
+        <h3 id="cal-month" aria-live="polite"></h3>
+        <div class="cal-nav">
+          <button type="button" id="cal-prev" class="btn small">החודש הקודם</button>
+          <button type="button" id="cal-now" class="btn small">החודש הנוכחי</button>
+          <button type="button" id="cal-next" class="btn small">החודש הבא</button>
+        </div>
+      </div>
+      <table class="cal" aria-labelledby="cal-month">
+        <thead><tr id="cal-days"></tr></thead>
+        <tbody id="cal-body"></tbody>
+      </table>
+      <div id="cal-detail" class="cal-detail" role="region" aria-live="polite" aria-label="פרטי היום שנבחר"></div>
     </section>
 
     <section class="card charts-card" aria-labelledby="charts-title">
@@ -181,6 +205,11 @@
           <label>קורס<input id="task-course" maxlength="80" placeholder="לדוגמה: מבני נתונים"></label>
           <label>מועד הגשה <span class="req">(חובה)</span><input id="task-due" type="date" required></label>
           <label>משך משוער (שעות)<input id="task-hours" type="number" min="0" max="200" step="0.5" placeholder="לא חובה"></label>
+          <label>עדיפות<select id="task-priority">
+            <option value="high">עדיפות גבוהה</option>
+            <option value="normal" selected>עדיפות רגילה</option>
+            <option value="low">עדיפות נמוכה</option>
+          </select></label>
           <div class="form-actions">
             <button type="submit" class="btn primary" id="task-submit">הוספת משימה</button>
             <button type="button" class="btn" id="task-cancel" hidden>ביטול עריכה</button>
@@ -208,9 +237,15 @@
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="משימה, קורס או תת-משימה">
         </label>
-        <label class="task-sort">מיון לפי
-          <select id="task-sort"></select>
-        </label>
+        <div class="task-selects">
+          <label>סינון לפי קורס
+            <select id="task-course-filter"></select>
+          </label>
+          <label>מיון לפי
+            <select id="task-sort"></select>
+          </label>
+          <button type="button" id="task-sort-dir" class="btn" hidden></button>
+        </div>
         <fieldset class="status-filter">
           <legend>סינון לפי סטטוס</legend>
           <div id="status-filter" class="status-filter-options"></div>
@@ -343,8 +378,10 @@
   <script src="js/planner.js"></script>
   <script src="js/chat.js"></script>
   <script src="js/voice.js"></script>
+  <script src="js/calendar.js"></script>
   <script src="js/motivation.js"></script>
   <script src="js/notify.js"></script>
+  <script src="js/priority.js"></script>
   <script src="js/data.js"></script>
   <script src="js/search.js"></script>
   <script src="js/excel.js"></script>

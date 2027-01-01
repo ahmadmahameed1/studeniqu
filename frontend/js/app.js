@@ -18,6 +18,8 @@
   var draft = null;          // {plan, options, startedAt, changes}
   var editingId = null;
   var statusFilter = 'all'; // task list status filter; not saved
+  var courseFilter = 'all'; // task list course filter; not saved
+  var sortReversed = false; // task list order flipped; not saved
 
   /* ---------- storage: the user's account in the database ---------- */
 
@@ -49,8 +51,19 @@
   function syncStatus(text) { $('sync-status').textContent = text; }
 
   /* Changes are sent to the API shortly after they happen (several quick changes become one save). */
+  /* Task priorities stay in this browser: the API and the database do not have the field yet. */
+  var Pr = window.Studeniqu.priority;
+  function priorityKey() { return 'studeniqu.priority.' + ((user && (user.id || user.email)) || 'guest'); }
+  function storePriorities() {
+    try { localStorage.setItem(priorityKey(), JSON.stringify(Pr.toMap(state.tasks))); } catch (e) { /* storage full or blocked: works for this visit */ }
+  }
+  function loadPriorities() {
+    try { Pr.applyMap(state.tasks, JSON.parse(localStorage.getItem(priorityKey()))); } catch (e) { /* nothing stored */ }
+  }
+
   function save() {
     if (!user) return;
+    storePriorities();
     pending = true;
     syncStatus(tr('שומר…'));
     clearTimeout(saveTimer);
@@ -137,7 +150,16 @@
 
   /* Tasks in the order chosen in "מיון לפי" (not saved). Done tasks always go last. */
   function sortedTasks() {
-    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours);
+    return window.Studeniqu.search.sortTasks(state.tasks, $('task-sort').value, today(), P.remainingHours, sortReversed);
+  }
+
+  /* Button that shows the current order and flips it; hidden for the "smart" sort. */
+  function renderSortDirection() {
+    var button = $('task-sort-dir');
+    var order = window.Studeniqu.search.sortOrderText($('task-sort').value, sortReversed);
+    button.hidden = !order;
+    button.textContent = order ? '⇅ ' + order : '';
+    button.setAttribute('aria-label', order ? tr('סדר המיון: {order}. לחיצה הופכת את הסדר', { order: order }) : tr('הפיכת סדר המיון'));
   }
 
   function renderSortOptions() {
@@ -169,10 +191,11 @@
       due: due,
       estHours: hoursRaw === '' ? null : Math.max(0, Number(hoursRaw))
     };
+    var priority = $('task-priority').value;
     if (editingId) {
-      Object.assign(findTask(editingId), data);
+      Pr.set(Object.assign(findTask(editingId), data), priority);
     } else {
-      state.tasks.push(Object.assign({ id: uid(), status: 'todo', subtasks: [] }, data));
+      state.tasks.push(Pr.set(Object.assign({ id: uid(), status: 'todo', subtasks: [] }, data), priority));
     }
     save();
     resetForm();
@@ -185,6 +208,7 @@
     $('task-course').value = task.course || '';
     $('task-due').value = task.due;
     $('task-hours').value = task.estHours == null ? '' : task.estHours;
+    $('task-priority').value = Pr.of(task);
     $('task-submit').textContent = tr('שמירת שינויים');
     $('task-cancel').hidden = false;
     $('task-title').focus();
@@ -291,8 +315,14 @@
       status.appendChild(o);
     });
 
+    var priority = el('select', { class: 'priority ' + Pr.of(task), 'aria-label': tr('עדיפות המשימה {title}', { title: task.title }),
+      'data-focus': 'priority-' + task.id, onchange: function (e) { Pr.set(task, e.target.value); save(); render(); } });
+    Pr.LEVELS.forEach(function (l) { priority.appendChild(el('option', { value: l.value, text: tr(l.label) })); });
+    priority.value = Pr.of(task);
+
     var actions = el('div', { class: 'task-actions' }, [
       status,
+      priority,
       aiOn && task.status !== 'done' ? el('button', { type: 'button', class: 'btn small', text: tr('✨ הצעת AI'),
         'aria-label': tr('הצעת AI לשעות ולתתי-משימות של {title}', { title: task.title }), 'data-focus': 'suggest-' + task.id,
         onclick: function () { askSuggestion(task); } }) : null,
@@ -352,7 +382,10 @@
     list.textContent = '';
     var S = window.Studeniqu.search;
     var t0 = today();
-    var matching = S.filterTasks(sortedTasks(), $('task-search').value);
+    var found = S.filterTasks(sortedTasks(), $('task-search').value);
+    renderCourseFilter(S.courseOptions(state.tasks, found));
+    renderSortDirection();
+    var matching = S.filterByCourse(found, courseFilter);
     var shown = S.filterByStatus(matching, statusFilter, t0);
     shown.forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
@@ -362,7 +395,18 @@
     if (key) restoreFocus(key, 'tasks-title');
   }
 
-  /* Status filter radios with live counts. The counts follow the search box; the choice is not saved. */
+  /* Course filter. When the chosen course no longer has tasks, the list goes back to all courses. */
+  function renderCourseFilter(options) {
+    var select = $('task-course-filter');
+    if (!options.some(function (o) { return o.value === courseFilter; })) courseFilter = 'all';
+    select.textContent = '';
+    options.forEach(function (o) {
+      select.appendChild(el('option', { value: o.value, text: I.iso(o.label) + ' (' + o.count + ')' }));
+    });
+    select.value = courseFilter;
+  }
+
+  /* Status filter radios with live counts. The counts follow the search and the course; the choice is not saved. */
   function renderStatusFilter(counts) {
     var box = $('status-filter');
     var hadFocus = box.contains(document.activeElement);
@@ -656,6 +700,28 @@
   }
 
   /* "מה לומדים היום": today's sessions from the approved plan, with each task's current status. */
+  /* Upcoming exams, closest first. Display only. */
+  function renderExams() {
+    var list = window.Studeniqu.notify.upcomingExams(state.tasks, today());
+    $('exams-empty').hidden = list.length > 0;
+    var ul = $('exams-list');
+    ul.hidden = !list.length;
+    ul.textContent = '';
+    list.forEach(function (x) {
+      var t = x.task;
+      var hours = !x.hours ? '' : x.hours === 1 ? tr('נשארה שעת למידה אחת') : tr('נשארו {n} שעות למידה', { n: x.hours });
+      ul.appendChild(el('li', { class: x.days <= 3 ? 'soon' : '' }, [
+        el('span', { class: 'exam-when', text: x.when }),
+        el('span', { class: 'exam-main' }, [
+          el('span', { class: 'exam-title', text: t.title }),
+          el('span', { class: 'exam-meta', text: [t.course ? I.iso(t.course) : '', formatDate(t.due), hours].filter(Boolean).join(' · ') })
+        ]),
+        el('button', { type: 'button', class: 'btn small', text: tr('עריכה'), 'aria-label': tr('עריכת המשימה {title}', { title: t.title }),
+          onclick: function () { startEdit(t); } })
+      ]));
+    });
+  }
+
   function renderToday() {
     var list = P.todaySessions(state.approvedPlan, state.tasks, today());
     $('today-text').textContent = P.todayText(!!state.approvedPlan, list);
@@ -668,6 +734,88 @@
       ]));
     });
   }
+
+  /* ---------- monthly calendar (shows only; the month and the open day are not saved) ---------- */
+
+  var Cal = window.Studeniqu.calendar;
+  var calMonth = null; // 'YYYY-MM'; null = the current month
+  var calDay = null;   // the open day, or null
+
+  function renderCalendar() {
+    var t0 = today();
+    var month = calMonth || Cal.monthOf(t0);
+    var body = $('cal-body');
+    var key = body.contains(document.activeElement) ? focusedKey() : null;
+    if ($('cal-month').textContent !== Cal.monthTitle(month)) $('cal-month').textContent = Cal.monthTitle(month);
+    $('cal-now').disabled = month === Cal.monthOf(t0);
+
+    $('cal-days').textContent = '';
+    Cal.DAY_LETTERS.forEach(function (letter, wd) {
+      $('cal-days').appendChild(el('th', { scope: 'col' }, [
+        el('span', { class: 'cal-long', text: P.dayName(wd) }),
+        el('span', { class: 'cal-short', 'aria-hidden': 'true', text: tr(letter) })
+      ]));
+    });
+
+    body.textContent = '';
+    var open = null;
+    Cal.monthGrid(month, state.tasks, state.approvedPlan, t0).forEach(function (week) {
+      body.appendChild(el('tr', null, week.map(function (info) {
+        if (!info) return el('td', { class: 'cal-out' });
+        var items = Cal.hasItems(info);
+        if (items && info.date === calDay) open = info;
+        return el('td', info.isToday ? { class: 'cal-today', 'aria-current': 'date' } : null, [
+          items ? calendarButton(info, t0) : el('span', { class: 'cal-num', text: String(info.day) })
+        ]);
+      })));
+    });
+    renderCalendarDay(open);
+    if (key) restoreFocus(key, 'cal-title');
+  }
+
+  function taskTone(task, t0) { return task.status === 'done' ? ' done' : P.isOverdue(task, t0) ? ' late' : ''; }
+
+  function calendarButton(info, t0) {
+    var parts = [el('span', { class: 'cal-num', text: String(info.day) })];
+    info.tasks.slice(0, 2).forEach(function (t) { parts.push(el('span', { class: 'cal-task' + taskTone(t, t0), text: t.title })); });
+    if (info.tasks.length > 2) parts.push(el('span', { class: 'cal-more', text: '+' + (info.tasks.length - 2) }));
+    if (info.tasks.length) {
+      var late = info.tasks.some(function (t) { return P.isOverdue(t, t0); });
+      var allDone = info.tasks.every(function (t) { return t.status === 'done'; });
+      parts.push(el('span', { class: 'cal-count' + (late ? ' late' : allDone ? ' done' : ''), text: String(info.tasks.length) }));
+    }
+    if (info.hours) parts.push(el('span', { class: 'cal-hours', text: tr('{n} ש׳', { n: info.hours }) }));
+    return el('button', { type: 'button', class: 'cal-day', 'data-focus': 'cal-' + info.date,
+      'aria-pressed': String(info.date === calDay), 'aria-label': Cal.dayLabel(info, formatDate(info.date)),
+      onclick: function () { calDay = calDay === info.date ? null : info.date; renderCalendar(); } }, parts);
+  }
+
+  /* The open day under the calendar: full titles, and a way to edit each task. */
+  function renderCalendarDay(info) {
+    var box = $('cal-detail');
+    box.textContent = '';
+    if (!info) {
+      box.appendChild(el('p', { class: 'muted', text: tr('לחיצה על יום מסומן מציגה את המשימות להגשה ואת הלמידה שתוכננה לו.') }));
+      return;
+    }
+    var t0 = today();
+    box.appendChild(el('h3', { text: formatDate(info.date) }));
+    if (info.tasks.length) box.appendChild(el('ul', { class: 'cal-list', 'aria-label': tr('משימות להגשה') }, info.tasks.map(function (t) {
+      return el('li', { class: 'cal-row' + taskTone(t, t0) }, [
+        el('span', null, [
+          el('span', { class: 'cal-row-title', text: t.title }),
+          el('span', { class: 'muted', text: (t.course ? ' · ' + I.iso(t.course) : '') + ' · ' + (P.isOverdue(t, t0) ? tr('באיחור') : tr(STATUS[t.status])) })
+        ]),
+        el('button', { type: 'button', class: 'btn small', text: tr('עריכה'), 'aria-label': tr('עריכת המשימה {title}', { title: t.title }),
+          onclick: function () { startEdit(t); } })
+      ]);
+    })));
+    if (info.study.length) box.appendChild(el('ul', { class: 'cal-list', 'aria-label': tr('למידה לפי התוכנית המאושרת') }, info.study.map(function (s) {
+      return el('li', { class: 'cal-row study' }, [el('span', { text: tr('למידה: {title} · {n} ש׳', { title: s.title, n: s.hours }) })]);
+    })));
+  }
+
+  function moveCalendar(month) { calMonth = month; calDay = null; renderCalendar(); }
 
   function renderReplan() {
     var missed = P.missedSessions(state.approvedPlan, state.tasks, today());
@@ -895,7 +1043,9 @@
     renderTasks();
     renderWeeklyTotal();
     renderApproved();
+    renderExams();
     renderToday();
+    renderCalendar();
     renderReplan();
     renderCharts();
     renderNotifications();
@@ -903,11 +1053,16 @@
 
   /* ---------- wiring ---------- */
 
+  $('cal-prev').addEventListener('click', function () { moveCalendar(Cal.shiftMonth(calMonth || Cal.monthOf(today()), -1)); });
+  $('cal-next').addEventListener('click', function () { moveCalendar(Cal.shiftMonth(calMonth || Cal.monthOf(today()), 1)); });
+  $('cal-now').addEventListener('click', function () { moveCalendar(null); moveFocus('cal-next'); }); // this button is now disabled
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
   renderSortOptions();
-  $('task-sort').addEventListener('change', renderTasks);
+  $('task-sort').addEventListener('change', function () { sortReversed = false; renderTasks(); });
+  $('task-sort-dir').addEventListener('click', function () { sortReversed = !sortReversed; renderTasks(); });
   $('task-search').addEventListener('input', renderTasks);
+  $('task-course-filter').addEventListener('change', function (e) { courseFilter = e.target.value; renderTasks(); });
   $('propose-btn').addEventListener('click', function () {
     propose(null, I.join([tr('זו ההצעה שלי לפי המועדים והזמינות שלך.'), aiOn
       ? tr('אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".')
@@ -973,6 +1128,12 @@
     dataMsg(tr('קובץ האקסל ירד למחשב.'));
   });
 
+  $('csv-btn').addEventListener('click', function () {
+    if (!state.tasks.length) { dataMsg(tr('אין עדיין משימות לייצוא.')); return; }
+    download(window.Studeniqu.excel.csv(state), 'text/csv;charset=utf-8', 'studeniqu-tasks-' + today() + '.csv');
+    dataMsg(tr('קובץ ה-CSV עם המשימות ירד למחשב.'));
+  });
+
   function backup() {
     download(JSON.stringify(Data.toExport(state), null, 2), 'application/json', 'studeniqu-backup-' + today() + '.json');
     return tr('קובץ הגיבוי ירד למחשב. אפשר לטעון אותו ב"שחזור מגיבוי".');
@@ -990,6 +1151,7 @@
     resetSyllabus();
     $('task-search').value = '';
     statusFilter = 'all';
+    courseFilter = 'all';
     dataMsg('');
     replaceState(emptyState());
     showToast(tr('הנתונים אופסו. אפשר להתחיל מחדש.'));
@@ -1357,6 +1519,7 @@
         approvedPlan: remote.approvedPlan || null,
         planningSessions: remote.planningSessions || []
       } : emptyState();
+      loadPriorities();
       Data.relabelSample(state, window.Studeniqu.sampleData); // shown in the chosen language; saved with the next change
       aiOn = remote.aiPlanning === true;
       aiPending = null;
