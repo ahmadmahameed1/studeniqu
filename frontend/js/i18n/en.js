@@ -24,6 +24,7 @@
     'טוען…': 'Loading…',
     'סיכום': 'Summary',
     'סגירת ההודעה': 'Close message',
+    'מראה האתר': 'Appearance', 'לפי המכשיר': 'Same as device', 'בהיר': 'Light', 'כהה': 'Dark',
     'הנתונים נשמרים בחשבון שלך. הצעות ה-AI נשמרות רק אחרי שאישרת אותן.': 'Your data is saved in your account. AI suggestions are saved only after you approve them.',
     'איפוס הנתונים': 'Reset my data',
     'יימחקו לתמיד: כל המשימות, התוכנית המאושרת, הזמינות, הפתקים, מדידות הזמן וההישגים.': 'This permanently deletes all your tasks, approved plan, availability, notes, planning times and achievements.',
