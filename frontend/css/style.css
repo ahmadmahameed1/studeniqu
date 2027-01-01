@@ -608,6 +608,21 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .today-title { font-weight: 600; color: var(--text); }
 .today-meta { font-size: .9rem; color: var(--text); }
 
+/* ---------- study history ---------- */
+.log-card { margin-bottom: 16px; }
+.log-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 10px; }
+.log-form select { width: 100%; text-overflow: ellipsis; }
+.log-form [aria-invalid="true"] { border: 2px solid var(--warn); }
+.log-card > p { margin: 10px 0 0; }
+.log-status:empty, #log-courses:empty { display: none; }
+#log-week { font-weight: 600; }
+#log-details { margin-top: 10px; }
+#log-details summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.log-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--chip); border-inline-start: 4px solid var(--teal); }
+.log-name { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+
 /* ---------- upcoming exams ---------- */
 .exams-card { margin-bottom: 16px; }
 .exams-card p { margin: 0; }

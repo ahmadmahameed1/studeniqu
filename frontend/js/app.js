@@ -885,6 +885,83 @@
 
   function moveCalendar(month) { calMonth = month; calDay = null; renderCalendar(); }
 
+  /* ---------- study history (reported by the student; kept per user in this browser) ---------- */
+
+  var Log = window.Studeniqu.studylog;
+  var logMemory = null; // used when the browser blocks storage
+  function logKey() { return 'studeniqu.studylog.' + ((user && (user.id || user.email)) || 'guest'); }
+  function logLoad() {
+    var data = logMemory;
+    try { data = JSON.parse(localStorage.getItem(logKey())) || logMemory; } catch (e) { /* storage blocked or damaged */ }
+    return Log.clean(data, today());
+  }
+  function logSave(list) {
+    try { localStorage.setItem(logKey(), JSON.stringify(list)); logMemory = null; } catch (e) { logMemory = list; } // works for this visit
+    renderStudyLog();
+  }
+  function minutesText(n) { return M.formatDuration(n * 60); }
+
+  function renderStudyLog() {
+    var t0 = today(), list = logLoad();
+    var select = $('log-task'), chosen = select.value;
+    select.textContent = '';
+    select.appendChild(el('option', { value: '', text: tr('למידה כללית') }));
+    state.tasks.forEach(function (t) {
+      select.appendChild(el('option', { value: t.id, text: t.title + (t.course ? ' · ' + t.course : '') }));
+    });
+    select.value = chosen;
+    if (select.selectedIndex < 0) select.value = '';
+    $('log-date').max = t0;
+    if (!$('log-date').value) $('log-date').value = t0;
+
+    var week = Log.between(list, window.Studeniqu.achievements.weekOf(t0).start, t0);
+    $('log-week').textContent = week.length ? tr('השבוע למדת {time}.', { time: minutesText(Log.total(week)) }) :
+      tr('עוד לא דיווחת על למידה השבוע. גם 15 דקות נחשבות.');
+    $('log-courses').textContent = Log.byCourse(week).map(function (c) {
+      return (c.course ? I.iso(c.course) : tr('ללא קורס')) + ': ' + minutesText(c.minutes);
+    }).join(' · ');
+
+    var days = Log.byDay(Log.between(list, P.addDays(t0, -13), t0));
+    $('log-details').hidden = !days.length;
+    var box = $('log-days');
+    box.textContent = '';
+    days.forEach(function (d) {
+      box.appendChild(el('h3', { text: formatDate(d.date) + ' · ' + minutesText(d.minutes) }));
+      box.appendChild(el('ul', { class: 'log-list' }, d.entries.map(function (e) {
+        var name = e.title || tr('למידה כללית');
+        return el('li', null, [
+          el('span', { class: 'log-name', text: name + (e.course ? ' · ' + e.course : '') }),
+          el('span', { class: 'muted', text: minutesText(e.minutes) }),
+          el('button', { type: 'button', class: 'btn small danger', text: tr('מחיקה'),
+            'aria-label': tr('מחיקה מההיסטוריה: {title}, {time}', { title: name, time: minutesText(e.minutes) }),
+            onclick: function () {
+              logSave(Log.remove(logLoad(), e.id));
+              $('log-status').textContent = tr('הדיווח נמחק.');
+              moveFocus('log-title');
+            } })
+        ]);
+      })));
+    });
+  }
+
+  function onSubmitLog(ev) {
+    ev.preventDefault();
+    var task = findTask($('log-task').value);
+    var entry = { id: uid(), date: $('log-date').value, minutes: Number($('log-minutes').value),
+      title: task ? task.title : '', course: task ? task.course || '' : '' };
+    var wrong = Log.problem(entry, today());
+    ['date', 'minutes'].forEach(function (f) { $('log-' + f).setAttribute('aria-invalid', String(f === wrong)); });
+    if (wrong) {
+      $('log-status').textContent = wrong === 'date' ? tr('בחרו תאריך של היום או מוקדם יותר.') : tr('כתבו מספר דקות שלם בין 1 ל-720.');
+      $('log-' + wrong).focus();
+      return;
+    }
+    logSave(Log.add(logLoad(), entry));
+    $('log-minutes').value = '';
+    $('log-status').textContent = tr('נוסף להיסטוריה: {time}.', { time: minutesText(entry.minutes) });
+    $('log-minutes').focus();
+  }
+
   function renderReplan() {
     var missed = P.missedSessions(state.approvedPlan, state.tasks, today());
     var banner = $('replan-banner');
@@ -1138,6 +1215,7 @@
     renderPomodoroLists();
     renderCalendar();
     renderReplan();
+    renderStudyLog();
     renderCharts();
     renderNotifications();
   }
@@ -1173,6 +1251,7 @@
     moveFocus('draft-title');
   });
   $('chat-form').addEventListener('submit', onChat);
+  $('log-form').addEventListener('submit', onSubmitLog);
   $('approve-btn').addEventListener('click', approve);
   $('toast-close').addEventListener('click', hideToast);
   $('reject-btn').addEventListener('click', reject);
@@ -1253,6 +1332,9 @@
   /* Reset: an empty account, as after sign-up. The account itself and the reminder preferences stay. */
   function resetAll() {
     var notes = noteRows.slice(), loaded = notesLoaded;
+    logMemory = null;
+    try { localStorage.removeItem(logKey()); } catch (e) { /* storage blocked */ }
+    $('log-status').textContent = '';
     try { localStorage.removeItem(achKey()); } catch (e) { /* storage blocked */ }
     notifSave({ prefs: notifStore().prefs, read: {} });
     pomoMemory = null;
@@ -1762,7 +1844,7 @@
   }
 
   /* Messages already on the page. What the student or the AI model wrote stays as it was written. */
-  var MESSAGES = ['sync-status', 'data-msg', 'auth-error', 'auth-info', 'syl-status', 'syl-error', 'notes-status', 'voice-status', 'toast-text'];
+  var MESSAGES = ['sync-status', 'data-msg', 'auth-error', 'auth-info', 'syl-status', 'syl-error', 'notes-status', 'voice-status', 'toast-text', 'log-status'];
 
   function refreshLanguage() {
     I.translatePage();
