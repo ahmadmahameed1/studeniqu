@@ -247,7 +247,7 @@
     'הוספה': 'Add',
     'ביטול': 'Cancel',
     'חיפוש משימות': 'Search tasks',
-    'שם משימה או קורס': 'Task or course name',
+    'משימה, קורס או תת-משימה': 'Task, course or subtask',
     'מיון לפי': 'Sort by',
     'חכם (באיחור קודם, ואז לפי מועד)': 'Smart (overdue first, then by due date)',
     'שם המשימה': 'Task name',

@@ -259,6 +259,13 @@
     return el('div', { class: 'sug', role: 'group', 'aria-labelledby': 'sug-title' }, parts);
   }
 
+  /* Text nodes with the searched text in <mark>. Built from text only, never HTML. */
+  function highlighted(text) {
+    return window.Studeniqu.search.matchParts(text, $('task-search').value).map(function (p) {
+      return p.hit ? el('mark', { text: p.text }) : document.createTextNode(p.text);
+    });
+  }
+
   function renderTask(task) {
     var t0 = today();
     var overdue = P.isOverdue(task, t0);
@@ -268,7 +275,8 @@
     var soon = !overdue && countdown && P.daysUntil(task.due, t0) <= 1;
 
     var meta = el('div', { class: 'task-meta' }, [
-      el('span', { text: (task.course ? I.iso(task.course) + ' · ' : '') + tr('הגשה: {date}', { date: formatDate(task.due) }) }),
+      el('span', null, (task.course ? highlighted(I.iso(task.course)) : []).concat(
+        document.createTextNode((task.course ? ' · ' : '') + tr('הגשה: {date}', { date: formatDate(task.due) })))),
       countdown ? el('span', { class: overdue ? 'late' : soon ? 'soon' : '', text: ' · ' + countdown }) : null,
       el('span', { text: ' · ' + (task.estHours > 0 ? tr('{n} שעות', { n: task.estHours }) : tr('חסר משך')) }),
       subs.length ? el('span', { text: ' · ' + tr('{done}/{n} תתי-משימות', { done: doneSubs, n: subs.length }) }) : null
@@ -308,7 +316,7 @@
       cb.checked = !!s.done;
       subList.appendChild(el('li', { class: s.done ? 'done' : '' }, [
         cb,
-        el('span', { text: s.title, 'aria-hidden': 'true' }), // the checkbox already reads the title
+        el('span', { 'aria-hidden': 'true' }, highlighted(s.title)), // the checkbox already reads the title
         el('button', { type: 'button', class: 'btn small', text: '✕', 'aria-label': tr('מחיקת תת-המשימה {title}', { title: s.title }), onclick: function () {
           subs.splice(i, 1); save(); render();
           restoreFocus('subinput-' + task.id, 'tasks-title');
@@ -329,7 +337,7 @@
 
     return el('li', { class: 'task' + (overdue ? ' overdue' : '') + (task.status === 'done' ? ' done' : '') }, [
       el('div', { class: 'task-head' }, [
-        el('div', null, [el('h3', { class: 'task-title', text: task.title }), meta]),
+        el('div', null, [el('h3', { class: 'task-title' }, highlighted(task.title)), meta]),
         actions
       ]),
       subList,

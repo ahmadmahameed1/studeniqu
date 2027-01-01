@@ -297,6 +297,24 @@
     eq(SEARCH_TASKS.length, 3);
   });
 
+  test('search: matches a subtask, and tasks without subtasks still work', function () {
+    var list = [
+      task('a', TODAY, 2, { title: 'פרויקט', subtasks: [{ title: 'לכתוב Intro', done: true }, { title: 'מצגת', done: false }] }),
+      { id: 'b', title: 'קריאה', course: '' }
+    ];
+    eq(titles(S.filterTasks(list, 'מצג')), ['פרויקט']);
+    eq(titles(S.filterTasks(list, 'intro')), ['פרויקט']);
+    eq(titles(S.filterTasks(list, 'קריאה')), ['קריאה']);
+  });
+
+  test('search: matchParts marks every match and keeps the original text', function () {
+    eq(S.matchParts('Essay on essays', ' ESSAY '), [{ text: 'Essay', hit: true }, { text: ' on ', hit: false }, { text: 'essay', hit: true }, { text: 's', hit: false }]);
+    eq(S.matchParts('תרגיל 3', 'גיל'), [{ text: 'תר', hit: false }, { text: 'גיל', hit: true }, { text: ' 3', hit: false }]);
+    eq(S.matchParts('תרגיל 3', ''), [{ text: 'תרגיל 3', hit: false }]);
+    eq(S.matchParts('a.b', '.'), [{ text: 'a', hit: false }, { text: '.', hit: true }, { text: 'b', hit: false }]);
+    eq(S.matchParts('', 'x'), []);
+  });
+
   var STATUS_TASKS = [
     task('a', '2026-11-20', 1, { title: 'באיחור', status: 'todo' }),
     task('b', '2026-11-25', 1, { title: 'לביצוע', status: 'todo' }),

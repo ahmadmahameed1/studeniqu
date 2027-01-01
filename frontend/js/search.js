@@ -1,4 +1,4 @@
-/* STUDENIQU search: filter tasks by title or course and by status, and sort them. Pure, no DOM. */
+/* STUDENIQU search: filter tasks by title, course or subtask and by status, and sort them. Pure, no DOM. */
 (function (root) {
   'use strict';
 
@@ -9,15 +9,36 @@
   }
 
   /*
-   * Returns the tasks whose title or course contains the query.
+   * Returns the tasks whose title, course or one of its subtasks contains the query.
    * An empty query returns all tasks. The input array is not changed.
    */
   function filterTasks(tasks, query) {
     var q = normalize(query);
     if (!q) return tasks.slice();
     return tasks.filter(function (t) {
-      return normalize(t.title).indexOf(q) !== -1 || normalize(t.course).indexOf(q) !== -1;
+      return normalize(t.title).indexOf(q) !== -1 || normalize(t.course).indexOf(q) !== -1 ||
+        (t.subtasks || []).some(function (s) { return normalize(s.title).indexOf(q) !== -1; });
     });
+  }
+
+  /*
+   * Splits text into parts for highlighting: [{ text, hit }], where hit marks each match of the query.
+   * The parts joined together are always the original text.
+   */
+  function matchParts(text, query) {
+    var full = String(text || '');
+    var low = full.toLowerCase();
+    var q = normalize(query);
+    // A few letters change length in lower case; positions would be wrong, so do not highlight.
+    if (!q || low.length !== full.length) return full ? [{ text: full, hit: false }] : [];
+    var parts = [], from = 0, at;
+    while ((at = low.indexOf(q, from)) !== -1) {
+      if (at > from) parts.push({ text: full.slice(from, at), hit: false });
+      parts.push({ text: full.slice(at, at + q.length), hit: true });
+      from = at + q.length;
+    }
+    if (from < full.length) parts.push({ text: full.slice(from), hit: false });
+    return parts;
   }
 
   /* Status filters, in the order they are shown. "overdue" is any open task past its due date. */
@@ -109,6 +130,7 @@
   root.Studeniqu = root.Studeniqu || {};
   root.Studeniqu.search = {
     filterTasks: filterTasks,
+    matchParts: matchParts,
     STATUS_FILTERS: STATUS_FILTERS,
     filterByStatus: filterByStatus,
     statusCounts: statusCounts,

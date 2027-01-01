@@ -134,6 +134,22 @@
       });
     });
 
+    record('app: search highlights a subtask match with readable contrast and keeps names', function () {
+      var box = doc.getElementById('task-search');
+      var sub = doc.querySelector('#task-list .subtasks li span').textContent;
+      var search = function (v) { box.value = v; box.dispatchEvent(new win.Event('input')); };
+      var hex = function (c) { return '#' + c.match(/\d+/g).slice(0, 3).map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join(''); };
+      search(sub);
+      var mark = doc.querySelector('#task-list .subtasks mark');
+      ok(mark, 'the matching subtask is highlighted');
+      eq(mark.textContent, sub);
+      var cs = win.getComputedStyle(mark);
+      ok(A.contrastRatio(hex(cs.color), hex(cs.backgroundColor)) >= 4.5, 'highlight contrast');
+      eq(A.accessibleName(mark.closest('li').querySelector('input')), sub);
+      search('');
+      eq(doc.querySelectorAll('#task-list mark').length, 0);
+    });
+
     record('app: changing a task status keeps keyboard focus on it', function () {
       var sel = doc.querySelector('#task-list select');
       var k = sel.getAttribute('data-focus');
