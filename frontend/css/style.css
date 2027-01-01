@@ -333,7 +333,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 28px; }
 .toast:not(.show) { visibility: hidden; opacity: 0; transform: translateY(16px); pointer-events: none; }
 .toast-text { flex: 1; }
 .toast-text::before { content: '🎉 '; }
-.toast .btn { background: rgba(255, 255, 255, .7); }
+.toast .btn { background: rgba(255, 255, 255, .7); color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .toast { transition: opacity .3s ease, transform .3s ease, visibility .3s; }
   .ach-bar-fill { transition: width .6s ease; }
