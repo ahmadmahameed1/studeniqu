@@ -103,6 +103,7 @@
   var saved = {};
   function backup() { KEYS.forEach(function (k) { saved[k] = localStorage.getItem(k); localStorage.removeItem(k); }); }
   function restore() { KEYS.forEach(function (k) { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); }); }
+  KEYS.push('studeniqu.accent');
 
   /* The browser blocks reading rules of stylesheets from other sites (Google Fonts). */
   function ownSheets(doc) {
@@ -368,6 +369,24 @@
         var r = b.getBoundingClientRect();
         ok(r.width >= 24 && r.height >= 24, A.accessibleName(b) + ' is ' + Math.round(r.width) + 'x' + Math.round(r.height));
       });
+    });
+
+    record('app: every accent color is readable, changes the buttons and is remembered', function () {
+      var ACC = win.Studeniqu.accent;
+      var root = win.getComputedStyle(doc.documentElement);
+      var text = root.getPropertyValue('--primary-text').trim();
+      var before = root.getPropertyValue('--grad-warm').trim();
+      Object.keys(ACC.COLORS).reverse().forEach(function (name) { // orange, already chosen, goes last
+        var input = doc.querySelector('#accent input[value="' + name + '"]');
+        ok(A.accessibleName(input), 'named');
+        input.click();
+        ACC.COLORS[name].forEach(function (c) { ok(A.contrastRatio(text, c) >= 4.5, name + ' ' + c + ' = ' + A.contrastRatio(text, c)); });
+        eq(root.getPropertyValue('--grad-warm').trim().toLowerCase(), ACC.gradient(name).toLowerCase());
+        eq(localStorage.getItem('studeniqu.accent'), name);
+      });
+      eq(A.audit(doc), []);
+      doc.querySelector('#accent input[value="orange"]').click();
+      eq(root.getPropertyValue('--grad-warm').trim(), before, 'the default is the design as it was');
     });
 
     record('app: CSS colors match the tested palette (current color scheme)', function () {

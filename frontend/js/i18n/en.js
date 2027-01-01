@@ -29,6 +29,7 @@
     'יימחקו לתמיד: כל המשימות, התוכנית המאושרת, הזמינות, הפתקים, מדידות הזמן וההישגים.': 'This permanently deletes all your tasks, approved plan, availability, notes, planning times and achievements.',
     'החשבון נשאר, עם אותם אימייל וסיסמה. אפשר להוריד קודם גיבוי. הפתקים וההישגים לא נכללים בו.': 'Your account stays, with the same email and password. You can download a backup first. It does not include notes or achievements.',
     'הורדת גיבוי': 'Download backup',
+    'הצבע שלי': 'My color', 'כתום': 'Orange', 'קורל': 'Coral', 'צהוב': 'Yellow', 'טורקיז': 'Turquoise', 'סגול': 'Purple',
     'מחיקת הכול': 'Delete everything',
     'הנתונים אופסו. אפשר להתחיל מחדש.': 'Your data was reset. You can start fresh.',
     'ייתכן שחלק מהפתקים לא נמחקו. אפשר למחוק אותם כאן.': 'Some notes may not have been deleted. You can delete them here.',
