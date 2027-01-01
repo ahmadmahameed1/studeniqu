@@ -135,8 +135,12 @@ app.use(
 
 app.get('/', (c) => c.json({ ok: true, service: 'studeniqu-backend', realtime: Boolean(realtime), ai: Boolean(askModel) }));
 
-// Railway checks this before it switches traffic to a new deployment: the database must answer too.
-app.get('/health', async (c) => {
+// Called around the clock (about every 30 s), so it must not touch the database: a query here keeps
+// the Neon compute awake day and night and uses up the free monthly quota.
+app.get('/health', (c) => c.json({ ok: true }));
+
+// Does the database answer? For checks by hand only. Never point a monitor at this.
+app.get('/health/db', async (c) => {
   try {
     await pool.query('select 1 from tasks limit 1');
     return c.json({ ok: true, database: true });
