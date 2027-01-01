@@ -404,7 +404,7 @@
     } }, [subInput, el('button', { type: 'submit', class: 'btn small', text: tr('הוספה'), 'aria-label': tr('הוספת תת-משימה ל{title}', { title: task.title }),
       'data-focus': 'subadd-' + task.id })]);
 
-    return el('li', { class: 'task' + (overdue ? ' overdue' : '') + (task.status === 'done' ? ' done' : '') }, [
+    return el('li', { class: 'task tint' + Living.tint(state.tasks, task.course) + (overdue ? ' overdue' : '') + (task.status === 'done' ? ' done' : '') }, [
       el('div', { class: 'task-head' }, [
         el('div', null, [el('h3', { class: 'task-title' }, highlighted(task.title)), meta]),
         actions
@@ -1030,6 +1030,127 @@
     $('motivation-ring').classList.toggle('complete', p.total > 0 && p.done === p.total);
   }
 
+  /* ---------- living dashboard: greeting, plant and a small celebration (living.js). Kept per user in this browser. ---------- */
+
+  var Living = window.Studeniqu.living;
+  var plantMemory = null; // used only when the browser blocks storage
+  function plantKey() { return 'studeniqu.plant.' + ((user && (user.id || user.email)) || 'guest'); }
+  function plantLoad() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(plantKey())); } catch (e) { /* not readable: start again */ }
+    s = s || plantMemory;
+    return s && typeof s === 'object' && Array.isArray(s.ids) ? s : null;
+  }
+  function plantSave(s) {
+    try { localStorage.setItem(plantKey(), JSON.stringify(s)); plantMemory = null; } catch (e) { plantMemory = s; } // works for this visit
+  }
+  function renderGreeting() {
+    var t0 = today(), hour = new Date().getHours(), log = (achStore() || {}).log || {};
+    var doneToday = state.tasks.filter(function (t) { return t.status === 'done' && log[t.id] === t0; }).length;
+    var name = Living.firstName(user && user.name), text = Living.hello(hour, name), at = name ? text.lastIndexOf(name) : -1;
+    $('hello').textContent = at < 0 ? text : text.slice(0, at);
+    if (at >= 0) { // the name keeps its own language and direction
+      $('hello').appendChild(el('bdi', { 'data-own-language': '', text: name }));
+      $('hello').appendChild(document.createTextNode(text.slice(at + name.length)));
+    }
+    $('hello-line').textContent = Living.dayLine({ tasks: state.tasks, today: t0, hour: hour, doneToday: doneToday });
+    document.querySelector('.motivation').setAttribute('data-time', Living.timeOf(hour));
+  }
+  document.addEventListener('visibilitychange', function () { // back to a page that stayed open
+    if (!document.hidden && !$('app-view').hidden) renderGreeting();
+  });
+  var tipAt = 0;
+  $('plant-btn').addEventListener('click', function () {
+    $('hello-line').textContent = Living.tip(tipAt++);
+    $('plant-pic').classList.remove('hi');
+    void $('plant-pic').offsetWidth; // restart the wiggle
+    $('plant-pic').classList.add('hi');
+  });
+
+  function svg(tag, attrs, children) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    (children || []).forEach(function (c) { node.appendChild(c); });
+    return node;
+  }
+  function drawPlant(n, isNew) {
+    var s = Living.shape(n), soil = Living.SOIL, grown = [];
+    if (s.height) grown.push(svg('path', { class: 'p-stem', d: 'M0 ' + soil + ' Q4 ' + (soil - s.height / 2) + ' 0 ' + s.top }));
+    s.leaves.forEach(function (l, i) {
+      grown.push(svg('g', { transform: 'translate(0 ' + l.y + ') scale(' + l.side * l.size + ' ' + l.size + ')' }, [
+        svg('path', { class: 'p-leaf' + (i % 3 === 1 ? ' light' : '') + (isNew && i === s.leaves.length - 1 ? ' new' : ''), d: 'M0 0 C4 -11 17 -15 27 -9 C21 2 9 5 0 0Z' })
+      ]));
+    });
+    if (s.bud) grown.push(svg('path', { class: 'p-petal', d: 'M0 ' + (s.top + 3) + ' c-8 -5 -7 -14 0 -19 c7 5 8 14 0 19Z' }));
+    s.flowers.forEach(function (f, i) {
+      if (i) grown.unshift(svg('path', { class: 'p-stem thin', d: 'M0 ' + (f.y + 22) + ' Q' + f.x * 0.8 + ' ' + (f.y + 18) + ' ' + f.x + ' ' + f.y }));
+      var parts = [0, 60, 120, 180, 240, 300].map(function (a) { return svg('ellipse', { class: 'p-petal f' + i, cx: 0, cy: -8, rx: 5.5, ry: 8, transform: 'rotate(' + a + ')' }); });
+      parts.push(svg('circle', { class: 'p-heart', r: 5 }));
+      grown.push(svg('g', { transform: 'translate(' + f.x + ' ' + f.y + ') scale(' + f.size + ')' }, parts));
+    });
+    return svg('svg', { viewBox: '-50 0 100 140', 'aria-hidden': 'true', focusable: 'false' }, [
+      svg('ellipse', { class: 'p-shade', cx: 0, cy: 136, rx: 30, ry: 3.5 }),
+      svg('g', { class: 'p-grown' }, grown),
+      svg('path', { class: 'p-pot', d: 'M-22 104 L22 104 L17 133 Q16 136 13 136 L-13 136 Q-16 136 -17 133Z' }),
+      svg('rect', { class: 'p-rim', x: -26, y: 98, width: 52, height: 9, rx: 4 }),
+      svg('ellipse', { class: 'p-soil', cx: 0, cy: 99, rx: 21, ry: 2.6 }),
+      svg('g', { class: 'p-eyes' }, [svg('circle', { cx: -7, cy: 117, r: 2.4 }), svg('circle', { cx: 7, cy: 117, r: 2.4 })]),
+      svg('path', { class: 'p-asleep', d: 'M-10 117 q3 3 6 0 M4 117 q3 3 6 0' }),
+      svg('path', { class: 'p-smile', d: 'M-4.500 122 Q0 127 4.500 122' }),
+      svg('circle', { class: 'p-cheek', cx: -12, cy: 122, r: 2.6 }), svg('circle', { class: 'p-cheek', cx: 12, cy: 122, r: 2.6 })
+    ].concat(s.flowers.length ? [svg('g', { class: 'p-fly' }, [
+      svg('path', { class: 'p-wing', d: 'M0 0 C-9 -10 -14 -2 0 1 C-10 4 -7 10 0 2Z' }),
+      svg('path', { class: 'p-wing', d: 'M0 0 C9 -10 14 -2 0 1 C10 4 7 10 0 2Z' })
+    ])] : [], n ? [] : [svg('ellipse', { class: 'p-seed', cx: 0, cy: 96, rx: 5, ry: 3.6 })]));
+  }
+
+  /* Returns true when a task was finished now and gave the plant its next leaf. */
+  function renderPlant() {
+    var stored = plantLoad(), g = Living.grow(stored && stored.ids, state.tasks), n = g.ids.length;
+    var grew = !!stored && g.added > 0; // the first visit counts old tasks quietly
+    if (!stored || g.added) plantSave({ ids: g.ids, celebrate: !stored || stored.celebrate !== false });
+    var name = Living.stageName(Living.stage(n));
+    $('celebrate').checked = !stored || stored.celebrate !== false;
+    $('plant-name').textContent = name;
+    $('plant-next').textContent = Living.nextText(n);
+    $('plant-btn').setAttribute('aria-label', tr('הצמח שלך: {stage}', { stage: name }));
+    $('plant-pic').textContent = '';
+    $('plant-pic').appendChild(drawPlant(n, grew));
+    return grew;
+  }
+
+  /* Confetti from the control that was used; decoration only. None when the device asks for less motion. */
+  function confetti(big) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var at = document.activeElement, r = at && at !== document.body ? at.getBoundingClientRect() : null;
+    var x = r ? r.left + r.width / 2 : window.innerWidth / 2, y = r ? r.top : window.innerHeight / 2;
+    var bits = [], count = big ? 44 : 18, spread = big ? 260 : 120;
+    for (var i = 0; i < count; i++) {
+      var bit = el('span', { class: 'bit c' + i % 6 });
+      bit.style.setProperty('--dx', Math.round((Math.random() - 0.5) * 2 * spread) + 'px');
+      bit.style.setProperty('--up', Math.round(-40 - Math.random() * spread * 0.8) + 'px');
+      bit.style.setProperty('--turn', Math.round(Math.random() * 720 - 360) + 'deg');
+      bits.push(bit);
+    }
+    var box = el('div', { class: 'confetti', 'aria-hidden': 'true' }, bits);
+    box.style.left = Math.max(0, Math.min(window.innerWidth, x)) + 'px';
+    box.style.top = Math.max(0, Math.min(window.innerHeight, y)) + 'px';
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 1700);
+  }
+
+  /* `special`: a badge, the whole week or the personal goal was just announced. */
+  function renderLiving(finished, special) {
+    renderGreeting();
+    if (!renderPlant() || !finished || !$('celebrate').checked) return;
+    confetti(special);
+    if (!special) showToast(Living.praise(plantLoad().ids.length));
+  }
+
+  $('celebrate').addEventListener('change', function (e) {
+    plantSave({ ids: (plantLoad() || { ids: [] }).ids, celebrate: e.target.checked });
+  });
+
   /* ---------- smart notifications (computed from the tasks; preferences and "read" kept per user in this browser) ---------- */
 
   var N = window.Studeniqu.notify;
@@ -1261,9 +1382,9 @@
       ]));
     });
 
-    if (first) return;
-    var msg = I.join([ACH.celebrateText(fresh), celebrateWeek ? tr('השלמת את כל המשימות של השבוע!') : '', goalMsg]);
+    var msg = first ? '' : I.join([ACH.celebrateText(fresh), celebrateWeek ? tr('השלמת את כל המשימות של השבוע!') : '', goalMsg]);
     if (msg) showToast(msg);
+    renderLiving(!first && finished.length > 0, !!msg);
   }
 
   function formatShort(iso) { return I.shortDate(iso); }
@@ -1477,6 +1598,7 @@
     try { localStorage.removeItem(logKey()); } catch (e) { /* storage blocked */ }
     $('log-status').textContent = '';
     try { localStorage.removeItem(achKey()); } catch (e) { /* storage blocked */ }
+    plantSave({ ids: [], celebrate: $('celebrate').checked });
     notifSave({ prefs: notifStore().prefs, read: {} });
     pomoMemory = null;
     try { localStorage.removeItem(pomoKey()); } catch (e) { /* storage blocked */ }

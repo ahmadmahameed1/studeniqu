@@ -367,6 +367,53 @@
       eq(key(), k);
     });
 
+    record('app: finishing a task grows the plant once, and the celebration can be turned off', function () {
+      var KEY = 'studeniqu.plant.guest', old = localStorage.getItem(KEY);
+      var open = doc.querySelector('#task-list > li:not(.done) [data-focus^="status-"]');
+      var id = open.getAttribute('data-focus'), was = open.value;
+      var mark = function (v) {
+        var s = doc.querySelector('#task-list [data-focus="' + id + '"]');
+        s.value = v;
+        s.dispatchEvent(new win.Event('change'));
+      };
+      var leaves = function () { return doc.querySelectorAll('#plant-pic .p-leaf').length; };
+      var clear = function () {
+        $('toast-close').click();
+        Array.prototype.forEach.call(doc.querySelectorAll('.confetti'), function (c) { c.remove(); });
+      };
+      try {
+        ok($('hello').textContent && $('hello-line').textContent, 'greeting');
+        ok(/^הצמח שלך: ./.test($('plant-btn').getAttribute('aria-label')));
+        var said = $('hello-line').textContent;
+        $('plant-btn').click();
+        ok($('hello-line').textContent && $('hello-line').textContent !== said, 'the plant answers');
+        clear();
+        var before = leaves();
+        mark('done');
+        eq(leaves(), before + 1);
+        ok($('toast-text').textContent, 'praise');
+        var still = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        eq(doc.querySelectorAll('.confetti[aria-hidden="true"]').length, still ? 0 : 1);
+        eq(A.audit(doc), []);
+        clear();
+        mark(was);
+        eq(leaves(), before + 1, 'reopening takes nothing away');
+        mark('done');
+        eq(doc.querySelectorAll('.confetti').length, 0, 'the same task is not celebrated twice');
+        mark(was);
+        clear();
+        $('celebrate').click();
+        localStorage.setItem(KEY, JSON.stringify({ ids: [], celebrate: false }));
+        mark('done');
+        eq([doc.querySelectorAll('.confetti').length, $('celebrate').checked], [0, false]);
+      } finally {
+        mark(was);
+        clear();
+        if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old);
+        $('celebrate').checked = true;
+      }
+    });
+
     record('app: a weekly goal is named, and reaching it is announced once', function () {
       var KEY = 'studeniqu.goal.guest', old = localStorage.getItem(KEY);
       var input = $('goal-target');

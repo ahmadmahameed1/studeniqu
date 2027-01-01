@@ -112,7 +112,15 @@
 
   <main id="app-view" tabindex="-1" hidden>
     <section class="motivation" aria-labelledby="motivation-title">
-      <div class="motivation-text">
+      <div class="sky" aria-hidden="true"><i class="orb"></i><i class="cloud"></i><i class="cloud two"></i><i class="stars"></i></div>
+      <div class="plant">
+        <button type="button" id="plant-btn" class="plant-btn" aria-describedby="plant-hint"><span id="plant-pic" class="plant-pic" aria-hidden="true"></span></button>
+        <span id="plant-hint" class="visually-hidden">לחיצה על הצמח מציגה משפט עידוד חדש</span>
+        <p class="plant-text"><strong id="plant-name"></strong><span id="plant-next"></span></p>
+      </div>
+      <div class="motivation-text bubble">
+        <h2 id="hello" class="hello"></h2>
+        <p id="hello-line" class="hello-line" aria-live="polite"></p>
         <p class="motivation-eyebrow" id="motivation-title">המשפט של היום</p>
         <blockquote id="motivation-quote" class="motivation-quote"></blockquote>
         <p id="motivation-line" class="motivation-line"></p>
@@ -423,7 +431,8 @@
       <option value="light">בהיר</option>
       <option value="dark">כהה</option>
     </select>
-  </label></p>
+  </label>
+  <label class="inline"><input type="checkbox" id="celebrate" checked> חגיגה קטנה כשמשימה הושלמה</label></p>
 
   <footer class="footer muted">
     הנתונים נשמרים בחשבון שלך. הצעות ה-AI נשמרות רק אחרי שאישרת אותן.
@@ -474,6 +483,7 @@
   <script src="js/voice.js"></script>
   <script src="js/calendar.js"></script>
   <script src="js/motivation.js"></script>
+  <script src="js/living.js"></script>
   <script src="js/pomodoro.js"></script>
   <script src="js/notify.js"></script>
   <script src="js/priority.js"></script>
