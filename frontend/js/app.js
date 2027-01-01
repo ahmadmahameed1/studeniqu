@@ -1128,6 +1128,13 @@
   $('np-today').addEventListener('change', function (e) { setNotifPref('dueToday', e.target.checked); });
   $('np-overdue').addEventListener('change', function (e) { setNotifPref('overdue', e.target.checked); });
 
+  document.querySelectorAll('#accent input').forEach(function (input) {
+    var A = window.Studeniqu.accent;
+    input.checked = input.value === A.get();
+    input.nextElementSibling.style.background = A.gradient(input.value);
+    input.addEventListener('change', function () { A.set(input.value); });
+  });
+
   /* ---------- data: sample, export, import ---------- */
 
   var Data = window.Studeniqu.data;

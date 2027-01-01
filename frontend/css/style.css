@@ -341,6 +341,11 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 28px; }
 }
 @keyframes ach-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: none; } }
 
+/* ---------- accent color (accent.js) ---------- */
+.accent { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 0; }
+.accent legend { margin: 0 auto 6px; }
+.swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--control-border); }
+
 /* ---------- summary tiles ---------- */
 .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
 .stat { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; padding-inline-end: 72px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
