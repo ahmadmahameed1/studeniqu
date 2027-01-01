@@ -17,6 +17,7 @@
     'נתונים': 'Data',
     'טעינת נתוני דוגמה': 'Load sample data',
     'ייצוא לאקסל': 'Export to Excel',
+    'ייצוא ל-CSV': 'Export to CSV', 'קובץ ה-CSV עם המשימות ירד למחשב.': 'The CSV file with your tasks was downloaded.',
     'גיבוי': 'Backup',
     'שחזור מגיבוי': 'Restore from backup',
     'קובץ גיבוי לשחזור': 'Backup file to restore',

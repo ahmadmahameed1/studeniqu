@@ -51,6 +51,37 @@
     ok(!doc.querySelector('f'));
   });
 
+  function task(id, title, due, more) {
+    return Object.assign({ id: id, title: title, course: '', due: due, estHours: null, status: 'todo', subtasks: [] }, more);
+  }
+
+  test('csv: one row per task by due date, with every column', function () {
+    var text = X.csv({ tasks: [
+      task('b', 'קריאה', '2027-01-13'),
+      task('a', 'תרגיל 3', '2027-01-12', { course: 'מבני נתונים', estHours: 2.5, status: 'doing', priority: 'high', subtasks: [{ title: 'א', done: true }, { title: 'ב', done: false }] })
+    ] });
+    eq(text.charCodeAt(0), 0xFEFF, 'BOM for Excel');
+    eq(text.slice(1).split('\r\n'), [
+      'שם המשימה,קורס,מועד הגשה,משך משוער (שעות),סטטוס,עדיפות,תתי-משימות',
+      'תרגיל 3,מבני נתונים,2027-01-12,2.5,בתהליך,עדיפות גבוהה,"✓ א; ○ ב"',
+      'קריאה,,2027-01-13,,לביצוע,עדיפות רגילה,', '']);
+  });
+
+  test('csv: commas, quotes and line breaks stay in their cell, and a title is never a formula', function () {
+    var first = function (title) { return X.csv({ tasks: [task('a', title, '2027-01-12')] }).split('\r\n').slice(1).join('\r\n').split(',,2027')[0]; };
+    eq(first('a, "b"'), '"a, ""b"""');
+    eq(first('a\nb'), '"a\nb"');
+    eq(['=1+1', '+1', '-1', '@x', ' =1'].map(first), ["'=1+1", "'+1", "'-1", "'@x", "' =1"]);
+    eq(first('דו-שיח'), 'דו-שיח');
+  });
+
+  test('csv: follows the language of the app', function () {
+    I.use('en');
+    eq(X.csv(sample()).slice(1).split('\r\n')[0], 'Task name,Course,Due date,Estimated time (hours),Status,Priority,Subtasks');
+    I.use('ar');
+    ok(!/[\u05D0-\u05EA]/.test(X.csv(sample())), 'Hebrew left');
+  });
+
   test('excel: the language and direction follow the app', function () {
     var rtl = function () { return parse(X.files(sample())['xl/worksheets/sheet1.xml']).querySelector('sheetView').getAttribute('rightToLeft'); };
     eq(rtl(), '1');
