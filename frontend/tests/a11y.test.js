@@ -295,6 +295,60 @@
       eq(doc.querySelectorAll('#task-list .subtasks li').length, before + 1);
     });
 
+    record('app: the focus timer is named, runs, and announces a finished round', function () {
+      var KEY = 'studeniqu.pomodoro.guest', old = localStorage.getItem(KEY);
+      try {
+        $('pomo-reset').click();
+        var toggle = $('pomo-toggle');
+        eq(toggle.textContent, 'התחלת ריכוז');
+        eq($('pomo-task').options.length, 1 + doc.querySelectorAll('#task-list > li:not(.done)').length, 'open tasks');
+        toggle.focus();
+        toggle.click();
+        eq([toggle.textContent, active().id], ['השהיה', 'pomo-toggle']);
+        var s = JSON.parse(localStorage.getItem(KEY));
+        ok(s.endsAt > Date.now() + 24 * 60000, 'the end is stored');
+        s.endsAt = Date.now() - 1;
+        s.rounds = 0;
+        localStorage.setItem(KEY, JSON.stringify(s));
+        $('lang-switch').querySelector('[value="en"]').click(); // re-renders the page
+        $('lang-switch').querySelector('[value="he"]').click();
+        eq($('pomo-phase').textContent, 'הפסקה');
+        ok(/^סבבי ריכוז היום: 1 /.test($('pomo-count').textContent), $('pomo-count').textContent);
+        ok(/סיימת סבב ריכוז/.test($('toast-text').textContent), 'announced');
+        eq(A.audit(doc), []);
+        $('toast-close').click();
+      } finally {
+        $('pomo-reset').click();
+        if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old);
+      }
+    });
+
+    record('app: the focus timer follows a second tab, and a reset there is not undone here', function () {
+      var KEY = 'studeniqu.pomodoro.guest', old = localStorage.getItem(KEY);
+      var fromOtherTab = function (value) {
+        if (value === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, value);
+        win.dispatchEvent(new win.StorageEvent('storage', { key: KEY, newValue: value }));
+      };
+      try {
+        $('pomo-reset').click();
+        var s = JSON.parse(localStorage.getItem(KEY));
+        s.status = 'running';
+        s.minutes = 50;
+        s.endsAt = Date.now() + 40 * 60000;
+        s.rounds = 3;
+        fromOtherTab(JSON.stringify(s));
+        eq([$('pomo-toggle').textContent, $('pomo-minutes').value], ['השהיה', '50']);
+        ok(/^(40:00|39:5\d)$/.test($('pomo-clock').textContent), $('pomo-clock').textContent);
+        $('pomo-toggle').click(); // this tab has now saved too
+        fromOtherTab(null);
+        eq([$('pomo-toggle').textContent, $('pomo-clock').textContent], ['התחלת ריכוז', '25:00']);
+        ok(!/\d/.test($('pomo-count').textContent), $('pomo-count').textContent);
+      } finally {
+        $('pomo-reset').click();
+        if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old);
+      }
+    });
+
     record('app: plan proposal moves focus to the proposal heading', function () {
       $('propose-btn').focus();
       $('propose-btn').click();
