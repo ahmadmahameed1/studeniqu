@@ -18,6 +18,7 @@
   var draft = null;          // {plan, options, startedAt, changes}
   var editingId = null;
   var statusFilter = 'all'; // task list status filter; not saved
+  var courseFilter = 'all'; // task list course filter; not saved
 
   /* ---------- storage: the user's account in the database ---------- */
 
@@ -352,7 +353,9 @@
     list.textContent = '';
     var S = window.Studeniqu.search;
     var t0 = today();
-    var matching = S.filterTasks(sortedTasks(), $('task-search').value);
+    var found = S.filterTasks(sortedTasks(), $('task-search').value);
+    renderCourseFilter(S.courseOptions(state.tasks, found));
+    var matching = S.filterByCourse(found, courseFilter);
     var shown = S.filterByStatus(matching, statusFilter, t0);
     shown.forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
@@ -362,7 +365,18 @@
     if (key) restoreFocus(key, 'tasks-title');
   }
 
-  /* Status filter radios with live counts. The counts follow the search box; the choice is not saved. */
+  /* Course filter. When the chosen course no longer has tasks, the list goes back to all courses. */
+  function renderCourseFilter(options) {
+    var select = $('task-course-filter');
+    if (!options.some(function (o) { return o.value === courseFilter; })) courseFilter = 'all';
+    select.textContent = '';
+    options.forEach(function (o) {
+      select.appendChild(el('option', { value: o.value, text: I.iso(o.label) + ' (' + o.count + ')' }));
+    });
+    select.value = courseFilter;
+  }
+
+  /* Status filter radios with live counts. The counts follow the search and the course; the choice is not saved. */
   function renderStatusFilter(counts) {
     var box = $('status-filter');
     var hadFocus = box.contains(document.activeElement);
@@ -908,6 +922,7 @@
   renderSortOptions();
   $('task-sort').addEventListener('change', renderTasks);
   $('task-search').addEventListener('input', renderTasks);
+  $('task-course-filter').addEventListener('change', function (e) { courseFilter = e.target.value; renderTasks(); });
   $('propose-btn').addEventListener('click', function () {
     propose(null, I.join([tr('זו ההצעה שלי לפי המועדים והזמינות שלך.'), aiOn
       ? tr('אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".')
@@ -990,6 +1005,7 @@
     resetSyllabus();
     $('task-search').value = '';
     statusFilter = 'all';
+    courseFilter = 'all';
     dataMsg('');
     replaceState(emptyState());
     showToast(tr('הנתונים אופסו. אפשר להתחיל מחדש.'));

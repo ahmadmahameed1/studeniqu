@@ -315,6 +315,36 @@
     eq(S.matchParts('', 'x'), []);
   });
 
+  var COURSE_TASKS = [
+    task('a', TODAY, 1, { title: 'א', course: 'סטטיסטיקה' }),
+    task('b', TODAY, 1, { title: 'ב', course: 'English B' }),
+    task('c', TODAY, 1, { title: 'ג', course: ' english b ' }),
+    task('d', TODAY, 1, { title: 'ד', course: '' }),
+    task('e', TODAY, 1, { title: 'ה', course: 'none' })
+  ];
+
+  test('course filter: one option per course, with counts that follow the search', function () {
+    var all = S.courseOptions(COURSE_TASKS, COURSE_TASKS);
+    eq(all[0], { value: 'all', label: 'כל הקורסים', count: 5 });
+    eq(all[all.length - 1], { value: 'none', label: 'ללא קורס', count: 1 });
+    eq(all.filter(function (o) { return o.label === 'English B'; }), [{ value: 'c:english b', label: 'English B', count: 2 }]);
+    eq(all.length, 5);
+    var searched = S.courseOptions(COURSE_TASKS, COURSE_TASKS.slice(0, 1));
+    eq(searched.length, 5);
+    eq(searched.map(function (o) { return o.count; }).reduce(function (a, b) { return a + b; }, 0), 2); // "all" and one course
+  });
+
+  test('course filter: shows only the chosen course, or tasks without one', function () {
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'all')), ['א', 'ב', 'ג', 'ד', 'ה']);
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'c:english b')), ['ב', 'ג']);
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'none')), ['ד']);
+    eq(titles(S.filterByCourse(COURSE_TASKS, 'c:none')), ['ה']); // a course that is really named "none"
+  });
+
+  test('course filter: no "without a course" option when every task has one', function () {
+    eq(S.courseOptions(COURSE_TASKS.slice(0, 1), []).map(function (o) { return o.value; }), ['all', 'c:סטטיסטיקה']);
+  });
+
   var STATUS_TASKS = [
     task('a', '2026-11-20', 1, { title: 'באיחור', status: 'todo' }),
     task('b', '2026-11-25', 1, { title: 'לביצוע', status: 'todo' }),

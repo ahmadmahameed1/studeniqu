@@ -1,4 +1,4 @@
-/* STUDENIQU search: filter tasks by title, course or subtask and by status, and sort them. Pure, no DOM. */
+/* STUDENIQU search: filter tasks by title, course or subtask, by course and by status, and sort them. Pure, no DOM. */
 (function (root) {
   'use strict';
 
@@ -39,6 +39,37 @@
     }
     if (from < full.length) parts.push({ text: full.slice(from), hit: false });
     return parts;
+  }
+
+  /* Filter value of a task's course. The prefix keeps a course named "all" or "none" apart from those values. */
+  function courseKey(task) {
+    var name = normalize(task.course);
+    return name ? 'c:' + name : 'none';
+  }
+
+  /*
+   * Options of the course filter: [{ value, label, count }]. "all" first, then the courses by name,
+   * then "none" when some task has no course. Courses come from all tasks; counts come from the
+   * matching ones (after the search), so a course never disappears while typing.
+   */
+  function courseOptions(tasks, matching) {
+    var byKey = {};
+    var counts = {};
+    tasks.forEach(function (t) {
+      var k = courseKey(t);
+      if (k !== 'none' && !byKey[k]) byKey[k] = { value: k, label: String(t.course).trim() };
+    });
+    matching.forEach(function (t) { var k = courseKey(t); counts[k] = (counts[k] || 0) + 1; });
+    var list = Object.keys(byKey).map(function (k) { return byKey[k]; })
+      .sort(function (a, b) { return compareText(a.label, b.label); });
+    if (tasks.some(function (t) { return courseKey(t) === 'none'; })) list.push({ value: 'none', label: tr('ללא קורס') });
+    list.forEach(function (o) { o.count = counts[o.value] || 0; });
+    return [{ value: 'all', label: tr('כל הקורסים'), count: matching.length }].concat(list);
+  }
+
+  /* Returns the tasks of one course. "all" returns every task. The input array is not changed. */
+  function filterByCourse(tasks, value) {
+    return tasks.filter(function (t) { return value === 'all' || courseKey(t) === value; });
   }
 
   /* Status filters, in the order they are shown. "overdue" is any open task past its due date. */
@@ -131,6 +162,8 @@
   root.Studeniqu.search = {
     filterTasks: filterTasks,
     matchParts: matchParts,
+    courseOptions: courseOptions,
+    filterByCourse: filterByCourse,
     STATUS_FILTERS: STATUS_FILTERS,
     filterByStatus: filterByStatus,
     statusCounts: statusCounts,

@@ -150,6 +150,23 @@
       eq(doc.querySelectorAll('#task-list mark').length, 0);
     });
 
+    record('app: course filter has a name, filters the list and keeps focus', function () {
+      var select = doc.getElementById('task-course-filter');
+      var count = function () { return doc.querySelectorAll('#task-list > li').length; };
+      var pick = function (v) { select.value = v; select.dispatchEvent(new win.Event('change')); };
+      var before = count();
+      var course = Array.prototype.filter.call(select.options, function (o) { return o.value.indexOf('c:') === 0; })[0];
+      var expected = Number(course.textContent.match(/\((\d+)\)$/)[1]);
+      ok(A.accessibleName(select).indexOf('סינון לפי קורס') !== -1, 'accessible name');
+      select.focus();
+      pick(course.value);
+      eq(count(), expected);
+      ok(expected < before, 'the list is shorter');
+      ok(doc.activeElement === select, 'focus stays on the select');
+      pick('all');
+      eq(count(), before);
+    });
+
     record('app: changing a task status keeps keyboard focus on it', function () {
       var sel = doc.querySelector('#task-list select');
       var k = sel.getAttribute('data-focus');
