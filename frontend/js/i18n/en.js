@@ -253,6 +253,7 @@
     'שם המשימה': 'Task name',
     'שעות שנותרו (הכי הרבה קודם)': 'Hours left (most first)',
     'סינון לפי סטטוס': 'Filter by status',
+    'סינון לפי קורס': 'Filter by course', 'כל הקורסים': 'All courses',
     'הכול': 'All', 'לביצוע': 'To do', 'בתהליך': 'In progress', 'הושלם': 'Done', 'באיחור': 'Overdue',
     'מוצגת משימה אחת': 'Showing 1 task',
     'מוצגות כל {n} המשימות': 'Showing all {n} tasks',

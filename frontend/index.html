@@ -208,9 +208,14 @@
         <label class="task-search">חיפוש משימות
           <input id="task-search" type="search" maxlength="80" placeholder="משימה, קורס או תת-משימה">
         </label>
-        <label class="task-sort">מיון לפי
-          <select id="task-sort"></select>
-        </label>
+        <div class="task-selects">
+          <label>סינון לפי קורס
+            <select id="task-course-filter"></select>
+          </label>
+          <label>מיון לפי
+            <select id="task-sort"></select>
+          </label>
+        </div>
         <fieldset class="status-filter">
           <legend>סינון לפי סטטוס</legend>
           <div id="status-filter" class="status-filter-options"></div>

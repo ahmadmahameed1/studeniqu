@@ -438,7 +438,9 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .sug .task-actions { margin-top: 10px; }
 
 .task-search { margin-top: 16px; }
-.task-sort { margin-top: 12px; max-width: 320px; }
+.task-selects { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.task-selects label { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.task-selects select { width: 100%; text-overflow: ellipsis; }
 .status-filter { margin-top: 12px; }
 .status-filter-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .chip-option { min-height: 32px; padding: 4px 12px; border: 1px solid var(--control-border); border-radius: 999px; background: var(--card); cursor: pointer; }
