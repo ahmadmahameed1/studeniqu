@@ -1042,6 +1042,12 @@
     dataMsg(tr('קובץ האקסל ירד למחשב.'));
   });
 
+  $('csv-btn').addEventListener('click', function () {
+    if (!state.tasks.length) { dataMsg(tr('אין עדיין משימות לייצוא.')); return; }
+    download(window.Studeniqu.excel.csv(state), 'text/csv;charset=utf-8', 'studeniqu-tasks-' + today() + '.csv');
+    dataMsg(tr('קובץ ה-CSV עם המשימות ירד למחשב.'));
+  });
+
   function backup() {
     download(JSON.stringify(Data.toExport(state), null, 2), 'application/json', 'studeniqu-backup-' + today() + '.json');
     return tr('קובץ הגיבוי ירד למחשב. אפשר לטעון אותו ב"שחזור מגיבוי".');
