@@ -735,6 +735,62 @@
     });
   }
 
+  /* ---------- focus timer (pomodoro.js; kept per user in this browser) ---------- */
+
+  var Pomo = window.Studeniqu.pomodoro;
+  var pomoMemory = null; // used when the browser blocks storage
+  var pomoTimer = null;
+  function pomoKey() { return 'studeniqu.pomodoro.' + ((user && (user.id || user.email)) || 'guest'); }
+  function pomoLoad() {
+    var data = pomoMemory;
+    try { data = JSON.parse(localStorage.getItem(pomoKey())) || pomoMemory; } catch (e) { /* storage blocked or damaged */ }
+    return Pomo.clean(data, today());
+  }
+  function pomoSave(s) {
+    pomoMemory = s;
+    try { localStorage.setItem(pomoKey(), JSON.stringify(s)); } catch (e) { /* works for this visit */ }
+    renderPomodoro();
+  }
+
+  /* Every step reads the stored record, so two open tabs show one timer and a round is counted once. */
+  function renderPomodoro() {
+    clearTimeout(pomoTimer);
+    var now = Date.now();
+    var r = Pomo.tick(pomoLoad(), now, today());
+    var s = r.state;
+    if (r.finished) {
+      pomoMemory = s;
+      try { localStorage.setItem(pomoKey(), JSON.stringify(s)); } catch (e) { /* works for this visit */ }
+      showToast(r.finished === 'focus' ? tr('סיימת סבב ריכוז. זמן להפסקה קצרה!') : tr('ההפסקה נגמרה. אפשר להתחיל סבב חדש.'));
+    }
+    $('pomo-phase').textContent = s.phase === 'break' ? tr('הפסקה') : tr('ריכוז');
+    $('pomo-clock').textContent = Pomo.clock(Pomo.left(s, now));
+    $('pomo-toggle').textContent = s.status === 'running' ? tr('השהיה') : s.status === 'paused' ? tr('המשך') :
+      s.phase === 'break' ? tr('התחלת הפסקה') : tr('התחלת ריכוז');
+    $('pomo-count').textContent = s.rounds ? tr('סבבי ריכוז היום: {n} ({min} דקות)', { n: s.rounds, min: s.focused }) :
+      tr('עוד לא הושלמו היום סבבי ריכוז.');
+    if (s.status === 'running') pomoTimer = setTimeout(renderPomodoro, 500);
+    return s;
+  }
+
+  /* The two lists change only with the tasks or the language, not with every second. */
+  function renderPomodoroLists() {
+    var s = renderPomodoro();
+    var minutes = $('pomo-minutes'), task = $('pomo-task');
+    minutes.textContent = '';
+    Pomo.LENGTHS.forEach(function (m) {
+      minutes.appendChild(el('option', { value: String(m), text: tr('{min} דקות, והפסקה של {rest}', { min: m, rest: Pomo.BREAKS[m] }) }));
+    });
+    minutes.value = String(s.minutes);
+    task.textContent = '';
+    task.appendChild(el('option', { value: '', text: tr('בלי משימה מסוימת') }));
+    state.tasks.forEach(function (t) {
+      if (t.status !== 'done') task.appendChild(el('option', { value: t.id, text: t.title + (t.course ? ' · ' + t.course : '') }));
+    });
+    task.value = s.taskId;
+    if (task.selectedIndex < 0) task.value = ''; // the task was finished or deleted
+  }
+
   /* ---------- monthly calendar (shows only; the month and the open day are not saved) ---------- */
 
   var Cal = window.Studeniqu.calendar;
@@ -1045,6 +1101,7 @@
     renderApproved();
     renderExams();
     renderToday();
+    renderPomodoroLists();
     renderCalendar();
     renderReplan();
     renderCharts();
@@ -1058,6 +1115,13 @@
   $('cal-now').addEventListener('click', function () { moveCalendar(null); moveFocus('cal-next'); }); // this button is now disabled
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
+  $('pomo-toggle').addEventListener('click', function () {
+    var s = pomoLoad(), now = Date.now();
+    pomoSave(s.status === 'running' ? Pomo.pause(s, now) : Pomo.start(s, now));
+  });
+  $('pomo-reset').addEventListener('click', function () { pomoSave(Pomo.reset(pomoLoad())); });
+  $('pomo-minutes').addEventListener('change', function (e) { pomoSave(Pomo.setMinutes(pomoLoad(), Number(e.target.value))); });
+  $('pomo-task').addEventListener('change', function (e) { pomoSave(Object.assign(pomoLoad(), { taskId: e.target.value })); });
   renderSortOptions();
   $('task-sort').addEventListener('change', function () { sortReversed = false; renderTasks(); });
   $('task-sort-dir').addEventListener('click', function () { sortReversed = !sortReversed; renderTasks(); });
@@ -1146,6 +1210,8 @@
     var notes = noteRows.slice(), loaded = notesLoaded;
     try { localStorage.removeItem(achKey()); } catch (e) { /* storage blocked */ }
     notifSave({ prefs: notifStore().prefs, read: {} });
+    pomoMemory = null;
+    try { localStorage.removeItem(pomoKey()); } catch (e) { /* storage blocked */ }
     aiPending = null;
     suggestion = null;
     resetSyllabus();

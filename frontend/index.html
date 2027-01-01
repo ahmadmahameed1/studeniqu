@@ -136,6 +136,25 @@
       <ul id="today-list" class="today-list"></ul>
     </section>
 
+    <section class="card pomo-card" aria-labelledby="pomo-title">
+      <h2 id="pomo-title"><span class="icon coral" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.500M9.500 3h5"/></svg></span>טיימר ריכוז</h2>
+      <div class="pomo">
+        <div class="pomo-face">
+          <span id="pomo-phase" class="pomo-phase"></span>
+          <span id="pomo-clock" class="pomo-clock" role="timer" aria-labelledby="pomo-phase pomo-clock" dir="ltr">25:00</span>
+        </div>
+        <div class="pomo-controls">
+          <label>אורך הסבב<select id="pomo-minutes"></select></label>
+          <label>על מה עובדים<select id="pomo-task"></select></label>
+          <div class="form-actions">
+            <button type="button" id="pomo-toggle" class="btn primary"></button>
+            <button type="button" id="pomo-reset" class="btn">התחלה מחדש</button>
+          </div>
+        </div>
+      </div>
+      <p id="pomo-count" class="muted"></p>
+    </section>
+
     <section class="card cal-card" aria-labelledby="cal-title">
       <h2 id="cal-title"><span class="icon lilac" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></svg></span>לוח שנה חודשי</h2>
       <div class="cal-head">
@@ -380,6 +399,7 @@
   <script src="js/voice.js"></script>
   <script src="js/calendar.js"></script>
   <script src="js/motivation.js"></script>
+  <script src="js/pomodoro.js"></script>
   <script src="js/notify.js"></script>
   <script src="js/priority.js"></script>
   <script src="js/data.js"></script>
