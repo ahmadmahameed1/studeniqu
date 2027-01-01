@@ -1283,10 +1283,10 @@
   function renderCharts() {
     if (!window.Studeniqu.charts) return;
     var prefs = chartPrefs();
-    $('charts-toggle').checked = prefs.show;
+    $('charts-toggle').setAttribute('aria-expanded', String(prefs.show));
     $('charts-table').checked = prefs.table;
     $('charts-body').hidden = !prefs.show;
-    $('charts-table').disabled = !prefs.show;
+    $('charts-controls').hidden = !prefs.show;
     if (prefs.show) window.Studeniqu.charts.renderAll(state, today(), prefs.table);
   }
   function setChartPref(key, value) {
@@ -1509,7 +1509,7 @@
   $('reject-btn').addEventListener('click', reject);
   $('theme-select').value = window.Studeniqu.theme.get();
   $('theme-select').addEventListener('change', function (e) { window.Studeniqu.theme.set(e.target.value); });
-  $('charts-toggle').addEventListener('change', function (e) { setChartPref('show', e.target.checked); });
+  $('charts-toggle').addEventListener('click', function () { setChartPref('show', $('charts-body').hidden); });
   $('charts-table').addEventListener('change', function (e) { setChartPref('table', e.target.checked); });
   $('report-btn').addEventListener('click', function () {
     $('report-week').value = '0';
