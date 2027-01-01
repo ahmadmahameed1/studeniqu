@@ -18,6 +18,9 @@
     'טעינת נתוני דוגמה': 'Load sample data',
     'ייצוא לאקסל': 'Export to Excel',
     'ייצוא ל-CSV': 'Export to CSV', 'קובץ ה-CSV עם המשימות ירד למחשב.': 'The CSV file with your tasks was downloaded.',
+    'ייצוא ליומן': 'Export to calendar', 'אין משימות פתוחות עם מועד הגשה לייצוא.': 'There are no open tasks with a due date to export.',
+    'קובץ היומן ירד למחשב. מספר המועדים בו: {n}. אפשר לייבא אותו ל-Google Calendar, ל-Outlook או ליומן של Apple.':
+      'The calendar file was downloaded. Due dates in it: {n}. You can import it into Google Calendar, Outlook or Apple Calendar.',
     'גיבוי': 'Backup',
     'שחזור מגיבוי': 'Restore from backup',
     'קובץ גיבוי לשחזור': 'Backup file to restore',

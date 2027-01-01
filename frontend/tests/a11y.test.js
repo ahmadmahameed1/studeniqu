@@ -125,6 +125,19 @@
       eq(A.audit(doc), []);
     });
 
+    record('app: the calendar export downloads the open tasks and says how many', function () {
+      var make = win.URL.createObjectURL, click = win.HTMLAnchorElement.prototype.click, got = {};
+      win.URL.createObjectURL = function (blob) { got.type = blob.type; got.size = blob.size; return 'blob:test'; };
+      win.HTMLAnchorElement.prototype.click = function () { got.name = this.download; };
+      try { $('ics-btn').click(); } finally {
+        win.URL.createObjectURL = make;
+        win.HTMLAnchorElement.prototype.click = click;
+      }
+      ok(/^studeniqu-\d{4}-\d{2}-\d{2}\.ics$/.test(got.name), got.name);
+      ok(got.type.indexOf('text/calendar') === 0 && got.size > 200);
+      eq(Number($('data-msg').textContent.match(/\d+/)[0]), doc.querySelectorAll('#task-list > li:not(.done)').length);
+    });
+
     record('app: every task control names its task', function () {
       var first = doc.querySelector('#task-list > li');
       var title = first.querySelector('.task-title').textContent;
