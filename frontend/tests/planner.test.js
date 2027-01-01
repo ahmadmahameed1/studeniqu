@@ -410,6 +410,23 @@
     eq(ids(S.sortTasks(SORT_TASKS.concat([half]), 'hours', TODAY, P.remainingHours)), ['c', 'f', 'e', 'a', 'b', 'd']);
   });
 
+  test('sort: reversed flips the order, but done tasks and missing values stay last', function () {
+    eq(ids(S.sortTasks(SORT_TASKS, 'due', TODAY, null, true)), ['b', 'e', 'a', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'course', TODAY, null, true)), ['b', 'a', 'e', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'title', TODAY, null, true)), ['e', 'c', 'b', 'a', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'hours', TODAY, null, true)), ['b', 'a', 'e', 'c', 'd']);
+    eq(ids(S.sortTasks(SORT_TASKS, 'smart', TODAY, null, true)), ['a', 'e', 'b', 'c', 'd']);
+  });
+
+  test('sort: every sort except "smart" has a text for both orders', function () {
+    S.SORT_OPTIONS.forEach(function (o) {
+      var normal = S.sortOrderText(o.value, false), reversed = S.sortOrderText(o.value, true);
+      if (o.value === 'smart') eq([normal, reversed], ['', '']);
+      else eq([!!normal, !!reversed, normal !== reversed], [true, true, true]);
+    });
+    eq(S.sortOrderText('due', true), 'מהמאוחר למוקדם');
+  });
+
   test('sort: returns a copy and leaves the input unchanged', function () {
     var before = ids(SORT_TASKS);
     S.sortTasks(SORT_TASKS, 'title', TODAY);
