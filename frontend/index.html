@@ -171,7 +171,8 @@
     </section>
 
     <section class="card cal-card" aria-labelledby="cal-title">
-      <h2 id="cal-title"><span class="icon lilac" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></svg></span>לוח שנה חודשי</h2>
+      <h2 id="cal-title"><button type="button" id="cal-toggle" class="card-toggle" aria-expanded="true" aria-controls="cal-panel"><span class="icon lilac" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></svg></span>לוח שנה חודשי<svg class="chevron" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></h2>
+      <div id="cal-panel">
       <div class="cal-head">
         <h3 id="cal-month" aria-live="polite"></h3>
         <div class="cal-nav">
@@ -185,6 +186,7 @@
         <tbody id="cal-body"></tbody>
       </table>
       <div id="cal-detail" class="cal-detail" role="region" aria-live="polite" aria-label="פרטי היום שנבחר"></div>
+      </div>
     </section>
 
     <section class="card charts-card" aria-labelledby="charts-title">
