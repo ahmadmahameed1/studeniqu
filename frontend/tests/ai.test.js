@@ -247,7 +247,7 @@
     };
 
     test('i18n: every text in the page and in the code is translated, with the same placeholders', function () {
-      var files = ['planner', 'achievements', 'notify', 'motivation', 'search', 'suggest', 'syllabus', 'metrics', 'charts', 'data', 'excel', 'priority', 'calendar', 'cloud', 'app', 'chat', 'voice'];
+      var files = ['planner', 'achievements', 'notify', 'motivation', 'living', 'search', 'suggest', 'syllabus', 'metrics', 'charts', 'data', 'excel', 'priority', 'calendar', 'cloud', 'app', 'chat', 'voice'];
       var shown = files.indexOf('chat'); // index 0 is the sample data, so chat.js and voice.js come after this index
       var I = win.Studeniqu.i18n;
       var holes = function (s) { return (s.match(/\{\w+\}/g) || []).sort().join(); };
