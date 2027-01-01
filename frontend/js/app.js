@@ -746,11 +746,13 @@
     try { data = JSON.parse(localStorage.getItem(pomoKey())) || pomoMemory; } catch (e) { /* storage blocked or damaged */ }
     return Pomo.clean(data, today());
   }
-  function pomoSave(s) {
-    pomoMemory = s;
-    try { localStorage.setItem(pomoKey(), JSON.stringify(s)); } catch (e) { /* works for this visit */ }
-    renderPomodoro();
+  function pomoStore(s) {
+    try { localStorage.setItem(pomoKey(), JSON.stringify(s)); pomoMemory = null; } catch (e) { pomoMemory = s; } // works for this visit
   }
+  function pomoSave(s) { pomoStore(s); renderPomodoro(); }
+  window.addEventListener('storage', function (e) { // changed in another tab
+    if (e.key === pomoKey() && !$('app-view').hidden) renderPomodoroLists();
+  });
 
   /* Every step reads the stored record, so two open tabs show one timer and a round is counted once. */
   function renderPomodoro() {
@@ -759,8 +761,7 @@
     var r = Pomo.tick(pomoLoad(), now, today());
     var s = r.state;
     if (r.finished) {
-      pomoMemory = s;
-      try { localStorage.setItem(pomoKey(), JSON.stringify(s)); } catch (e) { /* works for this visit */ }
+      pomoStore(s);
       showToast(r.finished === 'focus' ? tr('סיימת סבב ריכוז. זמן להפסקה קצרה!') : tr('ההפסקה נגמרה. אפשר להתחיל סבב חדש.'));
     }
     $('pomo-phase').textContent = s.phase === 'break' ? tr('הפסקה') : tr('ריכוז');
