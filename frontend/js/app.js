@@ -145,6 +145,47 @@
     return tr('יום {d} {date}', { d: P.dayName(P.weekday(iso)), date: I.shortDate(iso) });
   }
 
+  /* ---------- undo for the last deleted task (until the page is left) ---------- */
+
+  var Undo = window.Studeniqu.undo;
+  var undo = null; // { state, removed, finished, restored }; only for the data it was deleted from
+
+  function deleteTask(task) {
+    var r = Undo.remove(state.tasks, task.id);
+    if (!r.removed) return;
+    undo = { state: state, removed: r.removed, finished: ((achStore() || {}).log || {})[task.id] || null, restored: false };
+    state.tasks = r.tasks;
+    if (editingId === task.id) resetForm();
+    save(); render();
+    moveFocus('tasks-title'); // the task is gone; the undo button is next after the list heading
+  }
+
+  function undoDelete() {
+    if (!undo || undo.state !== state || undo.restored) return;
+    var task = undo.removed.task;
+    state.tasks = Undo.restore(state.tasks, undo.removed);
+    undo.restored = true;
+    if (undo.finished) { // a finished task comes back with the date it was finished on
+      var ach = achStore() || {};
+      ach.log = Object.assign({}, ach.log);
+      ach.log[task.id] = undo.finished;
+      try { localStorage.setItem(achKey(), JSON.stringify(ach)); } catch (e) { /* storage blocked */ }
+    }
+    save(); render();
+    restoreFocus('edit-' + task.id, 'tasks-title'); // the search or a filter may hide it
+  }
+
+  function renderUndo() {
+    if (undo && undo.state !== state) undo = null; // other data was loaded: sample, backup, reset or another account
+    $('undo-text').textContent = !undo ? '' : undo.restored ?
+      tr('המשימה "{title}" חזרה לרשימה.', { title: undo.removed.task.title }) :
+      tr('המשימה "{title}" נמחקה.', { title: undo.removed.task.title });
+    $('undo-btn').hidden = !undo || undo.restored;
+    $('undo-close').hidden = !undo;
+  }
+  $('undo-btn').addEventListener('click', undoDelete);
+  $('undo-close').addEventListener('click', function () { undo = null; renderUndo(); moveFocus('tasks-title'); });
+
   /* ---------- tasks ---------- */
 
   function findTask(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
@@ -332,10 +373,7 @@
       el('button', { type: 'button', class: 'btn small danger', text: tr('מחיקה'), 'aria-label': tr('מחיקת המשימה {title}', { title: task.title }),
         onclick: function () {
           if (!confirm(tr('למחוק את "{title}"?', { title: task.title }))) return;
-          state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
-          if (editingId === task.id) resetForm();
-          save(); render();
-          moveFocus('tasks-title'); // the task is gone; continue from the list heading
+          deleteTask(task);
         } })
     ]);
 
@@ -1184,17 +1222,21 @@
     stored = stored || {};
     var tracked = ACH.trackCompletions(state.tasks, stored.seen || {}, stored.log || {}, t0);
     var kept = stored.earned || {};
-    var list = ACH.evaluate(state, tracked.log, t0, kept);
+    var finished = ACH.finishedNow(stored.log, tracked.log); // empty after a deletion or a changed date
+    var list = ACH.evaluate(state, tracked.log, t0, kept, first || finished.length > 0);
     var fresh = ACH.newlyEarned(list, kept);
     var week = ACH.weekProgress(state.tasks, tracked.log, t0);
     var earned = {};
     Object.keys(kept).forEach(function (id) { earned[id] = kept[id]; });
     fresh.forEach(function (b) { earned[b.id] = t0; });
     var weekDone = week.due > 0 && week.done === week.due;
-    var celebrateWeek = !first && weekDone && stored.weekCelebrated !== week.start;
+    var celebrateWeek = !first && weekDone && stored.weekCelebrated !== week.start && finished.some(function (id) {
+      var due = findTask(id).due;
+      return due >= week.start && due <= week.end;
+    });
     try {
       localStorage.setItem(achKey(), JSON.stringify({ seen: tracked.seen, log: tracked.log, earned: earned,
-        weekCelebrated: weekDone ? week.start : stored.weekCelebrated || null }));
+        weekCelebrated: celebrateWeek || (first && weekDone) ? week.start : stored.weekCelebrated || null }));
     } catch (e) { /* storage blocked: the card still shows, nothing is remembered */ }
 
     var count = list.filter(function (b) { return b.earned; }).length;
@@ -1281,6 +1323,7 @@
     renderSummary();
     renderAchievements();
     renderTasks();
+    renderUndo();
     renderWeeklyTotal();
     renderApproved();
     renderExams();

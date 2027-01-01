@@ -296,6 +296,8 @@
     'מחיקה': 'Delete',
     'מחיקת המשימה {title}': 'Delete the task {title}',
     'למחוק את "{title}"?': 'Delete "{title}"?',
+    'ביטול המחיקה': 'Undo delete', 'סגירת הודעת המחיקה': 'Close the delete message',
+    'המשימה "{title}" נמחקה.': 'The task "{title}" was deleted.', 'המשימה "{title}" חזרה לרשימה.': 'The task "{title}" is back in the list.',
     'תתי-משימות של {title}': 'Subtasks of {title}',
     'מחיקת תת-המשימה {title}': 'Delete the subtask {title}',
     'תת-משימה חדשה': 'New subtask',

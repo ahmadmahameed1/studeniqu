@@ -242,6 +242,11 @@
       <!-- Tasks -->
       <section class="card" aria-labelledby="tasks-title">
         <h2 id="tasks-title" tabindex="-1"><span class="icon coral" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5 5.5 8 8 5M4 16.5 5.5 18 8 15M11.5 6.500H20M11.5 16.500H20"/></svg></span>משימות ומועדי הגשה</h2>
+        <div id="undo" class="undo">
+          <span id="undo-text" role="status"></span>
+          <button type="button" id="undo-btn" class="btn small" hidden>ביטול המחיקה</button>
+          <button type="button" id="undo-close" class="btn small" aria-label="סגירת הודעת המחיקה" hidden>✕</button>
+        </div>
         <form id="task-form" class="task-form" autocomplete="off" aria-label="הוספת משימה">
           <input type="hidden" id="task-id">
           <label>כותרת <span class="req">(חובה)</span><input id="task-title" required maxlength="120" placeholder="לדוגמה: תרגיל 3"></label>
@@ -471,6 +476,7 @@
   <script src="js/pomodoro.js"></script>
   <script src="js/notify.js"></script>
   <script src="js/priority.js"></script>
+  <script src="js/undo.js"></script>
   <script src="js/data.js"></script>
   <script src="js/search.js"></script>
   <script src="js/excel.js"></script>

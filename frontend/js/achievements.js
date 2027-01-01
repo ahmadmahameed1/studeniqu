@@ -19,7 +19,8 @@
 
   function doneTasks(tasks) { return (tasks || []).filter(function (t) { return t.status === 'done'; }); }
 
-  /* Each badge: id, name, how to earn it (shown while locked), and a test on the data. */
+  /* Each badge: id, name, how to earn it (shown while locked), and a test on the data.
+     finish: "all tasks are done" can also become true by deleting or moving a task, so it is earned only by finishing one. */
   var BADGES = [
     { id: 'first', icon: '🌱', name: 'צעד ראשון', hint: 'השלימו משימה אחת',
       test: function (d) { return d.done.length >= 1; } },
@@ -40,7 +41,7 @@
       test: function (d) {
         return d.done.some(function (t) { return d.log[t.id] && t.due && dayNum(t.due) - dayNum(d.log[t.id]) >= 2; });
       } },
-    { id: 'course', icon: '🎓', name: 'קורס סגור', hint: 'השלימו את כל המשימות (2 לפחות) של קורס אחד',
+    { id: 'course', finish: true, icon: '🎓', name: 'קורס סגור', hint: 'השלימו את כל המשימות (2 לפחות) של קורס אחד',
       test: function (d) {
         var by = {};
         d.tasks.forEach(function (t) {
@@ -51,7 +52,7 @@
         });
         return Object.keys(by).some(function (k) { return by[k].all >= 2 && by[k].done === by[k].all; });
       } },
-    { id: 'week', icon: '🌞', name: 'יעד שבועי', hint: 'השלימו את כל המשימות שמועדן השבוע (2 לפחות)',
+    { id: 'week', finish: true, icon: '🌞', name: 'יעד שבועי', hint: 'השלימו את כל המשימות שמועדן השבוע (2 לפחות)',
       test: function (d) { return d.week.due >= 2 && d.week.done === d.week.due; } }
   ];
 
@@ -74,8 +75,9 @@
     return { start: w.start, end: w.end, due: due.length, done: done, completed: completed, percent: percent, line: line };
   }
 
-  /* Which badges the data earns now. `kept` (ids earned before) are always included: badges are never taken away. */
-  function evaluate(state, log, today, kept) {
+  /* Which badges the data earns now. `kept` (ids earned before) are always included: badges are never taken away.
+     `finished` is false when no task was finished now (see finishedNow). */
+  function evaluate(state, log, today, kept, finished) {
     var tasks = (state && state.tasks) || [];
     var d = {
       tasks: tasks,
@@ -86,7 +88,7 @@
       week: weekProgress(tasks, log, today)
     };
     return BADGES.map(function (b) {
-      var earned = !!(kept && kept[b.id]) || b.test(d);
+      var earned = !!(kept && kept[b.id]) || (!(b.finish && finished === false) && b.test(d));
       return { id: b.id, icon: b.icon, name: tr(b.name), hint: tr(b.hint), earned: earned };
     });
   }
@@ -107,6 +109,11 @@
     return { seen: nextSeen, log: nextLog };
   }
 
+  /* Ids of the tasks finished between two completion logs. Empty after a deletion, an edit or a new task. */
+  function finishedNow(before, after) {
+    return Object.keys(after || {}).filter(function (id) { return !(before && before[id]); });
+  }
+
   /* Badges earned now that were not earned before, and the text of the celebration message. */
   function newlyEarned(list, kept) {
     return list.filter(function (b) { return b.earned && !(kept && kept[b.id]); });
@@ -123,6 +130,7 @@
     weekProgress: weekProgress,
     evaluate: evaluate,
     trackCompletions: trackCompletions,
+    finishedNow: finishedNow,
     newlyEarned: newlyEarned,
     celebrateText: celebrateText
   };
