@@ -206,8 +206,7 @@
       var k = find().getAttribute('data-focus');
       var id = k.replace('priority-', '');
       var stored = function () {
-        return Object.keys(localStorage).filter(function (n) { return n.indexOf('studeniqu.priority.') === 0; })
-          .map(function (n) { return JSON.parse(localStorage.getItem(n))[id]; })[0];
+        return JSON.parse(localStorage.getItem('studeniqu.priority.guest'))[id]; // the fake user has no id
       };
       set('high');
       eq(key(), k);
@@ -217,6 +216,37 @@
       eq(stored(), 'high');
       set('normal');
       eq(stored(), undefined);
+    });
+
+    record('app: calendar days are named buttons that open the day and keep focus', function () {
+      var C = win.Studeniqu.calendar;
+      var total = 0;
+      var month = function () { return doc.getElementById('cal-month').textContent; };
+      var start = month();
+      // The sample tasks are near today, so they are in the previous, current or next month.
+      doc.getElementById('cal-prev').click();
+      for (var i = 0; i < 3; i++) {
+        Array.prototype.forEach.call(doc.querySelectorAll('#cal-body .cal-count'), function (c) { total += Number(c.textContent); });
+        if (i < 2) doc.getElementById('cal-next').click();
+      }
+      eq(total, doc.querySelectorAll('#task-list > li').length, 'every task is in the calendar');
+      doc.getElementById('cal-now').click();
+      eq(month(), start);
+      eq(key() || doc.activeElement.id, 'cal-next', 'focus is not lost on the disabled button');
+      eq(doc.querySelectorAll('#cal-body [aria-current="date"]').length, 1);
+      if (!doc.querySelector('#cal-body .cal-task')) doc.getElementById('cal-next').click();
+      var day = doc.querySelector('#cal-body .cal-task').closest('button');
+      var title = day.querySelector('.cal-task').textContent;
+      ok(A.accessibleName(day).indexOf(title) !== -1, 'the name has the task');
+      var k = day.getAttribute('data-focus');
+      day.focus();
+      day.click();
+      eq(key(), k);
+      eq(active().getAttribute('aria-pressed'), 'true');
+      ok(doc.getElementById('cal-detail').textContent.indexOf(title) !== -1, 'the day is open');
+      eq(A.audit(doc), []);
+      doc.getElementById('cal-now').click();
+      ok(C, 'module loaded');
     });
 
     record('app: changing a task status keeps keyboard focus on it', function () {

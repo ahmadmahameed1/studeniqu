@@ -735,6 +735,88 @@
     });
   }
 
+  /* ---------- monthly calendar (shows only; the month and the open day are not saved) ---------- */
+
+  var Cal = window.Studeniqu.calendar;
+  var calMonth = null; // 'YYYY-MM'; null = the current month
+  var calDay = null;   // the open day, or null
+
+  function renderCalendar() {
+    var t0 = today();
+    var month = calMonth || Cal.monthOf(t0);
+    var body = $('cal-body');
+    var key = body.contains(document.activeElement) ? focusedKey() : null;
+    if ($('cal-month').textContent !== Cal.monthTitle(month)) $('cal-month').textContent = Cal.monthTitle(month);
+    $('cal-now').disabled = month === Cal.monthOf(t0);
+
+    $('cal-days').textContent = '';
+    Cal.DAY_LETTERS.forEach(function (letter, wd) {
+      $('cal-days').appendChild(el('th', { scope: 'col' }, [
+        el('span', { class: 'cal-long', text: P.dayName(wd) }),
+        el('span', { class: 'cal-short', 'aria-hidden': 'true', text: tr(letter) })
+      ]));
+    });
+
+    body.textContent = '';
+    var open = null;
+    Cal.monthGrid(month, state.tasks, state.approvedPlan, t0).forEach(function (week) {
+      body.appendChild(el('tr', null, week.map(function (info) {
+        if (!info) return el('td', { class: 'cal-out' });
+        var items = Cal.hasItems(info);
+        if (items && info.date === calDay) open = info;
+        return el('td', info.isToday ? { class: 'cal-today', 'aria-current': 'date' } : null, [
+          items ? calendarButton(info, t0) : el('span', { class: 'cal-num', text: String(info.day) })
+        ]);
+      })));
+    });
+    renderCalendarDay(open);
+    if (key) restoreFocus(key, 'cal-title');
+  }
+
+  function taskTone(task, t0) { return task.status === 'done' ? ' done' : P.isOverdue(task, t0) ? ' late' : ''; }
+
+  function calendarButton(info, t0) {
+    var parts = [el('span', { class: 'cal-num', text: String(info.day) })];
+    info.tasks.slice(0, 2).forEach(function (t) { parts.push(el('span', { class: 'cal-task' + taskTone(t, t0), text: t.title })); });
+    if (info.tasks.length > 2) parts.push(el('span', { class: 'cal-more', text: '+' + (info.tasks.length - 2) }));
+    if (info.tasks.length) {
+      var late = info.tasks.some(function (t) { return P.isOverdue(t, t0); });
+      var allDone = info.tasks.every(function (t) { return t.status === 'done'; });
+      parts.push(el('span', { class: 'cal-count' + (late ? ' late' : allDone ? ' done' : ''), text: String(info.tasks.length) }));
+    }
+    if (info.hours) parts.push(el('span', { class: 'cal-hours', text: tr('{n} ש׳', { n: info.hours }) }));
+    return el('button', { type: 'button', class: 'cal-day', 'data-focus': 'cal-' + info.date,
+      'aria-pressed': String(info.date === calDay), 'aria-label': Cal.dayLabel(info, formatDate(info.date)),
+      onclick: function () { calDay = calDay === info.date ? null : info.date; renderCalendar(); } }, parts);
+  }
+
+  /* The open day under the calendar: full titles, and a way to edit each task. */
+  function renderCalendarDay(info) {
+    var box = $('cal-detail');
+    box.textContent = '';
+    if (!info) {
+      box.appendChild(el('p', { class: 'muted', text: tr('לחיצה על יום מסומן מציגה את המשימות להגשה ואת הלמידה שתוכננה לו.') }));
+      return;
+    }
+    var t0 = today();
+    box.appendChild(el('h3', { text: formatDate(info.date) }));
+    if (info.tasks.length) box.appendChild(el('ul', { class: 'cal-list', 'aria-label': tr('משימות להגשה') }, info.tasks.map(function (t) {
+      return el('li', { class: 'cal-row' + taskTone(t, t0) }, [
+        el('span', null, [
+          el('span', { class: 'cal-row-title', text: t.title }),
+          el('span', { class: 'muted', text: (t.course ? ' · ' + I.iso(t.course) : '') + ' · ' + (P.isOverdue(t, t0) ? tr('באיחור') : tr(STATUS[t.status])) })
+        ]),
+        el('button', { type: 'button', class: 'btn small', text: tr('עריכה'), 'aria-label': tr('עריכת המשימה {title}', { title: t.title }),
+          onclick: function () { startEdit(t); } })
+      ]);
+    })));
+    if (info.study.length) box.appendChild(el('ul', { class: 'cal-list', 'aria-label': tr('למידה לפי התוכנית המאושרת') }, info.study.map(function (s) {
+      return el('li', { class: 'cal-row study' }, [el('span', { text: tr('למידה: {title} · {n} ש׳', { title: s.title, n: s.hours }) })]);
+    })));
+  }
+
+  function moveCalendar(month) { calMonth = month; calDay = null; renderCalendar(); }
+
   function renderReplan() {
     var missed = P.missedSessions(state.approvedPlan, state.tasks, today());
     var banner = $('replan-banner');
@@ -963,6 +1045,7 @@
     renderApproved();
     renderExams();
     renderToday();
+    renderCalendar();
     renderReplan();
     renderCharts();
     renderNotifications();
@@ -970,6 +1053,9 @@
 
   /* ---------- wiring ---------- */
 
+  $('cal-prev').addEventListener('click', function () { moveCalendar(Cal.shiftMonth(calMonth || Cal.monthOf(today()), -1)); });
+  $('cal-next').addEventListener('click', function () { moveCalendar(Cal.shiftMonth(calMonth || Cal.monthOf(today()), 1)); });
+  $('cal-now').addEventListener('click', function () { moveCalendar(null); moveFocus('cal-next'); }); // this button is now disabled
   $('task-form').addEventListener('submit', onSubmitTask);
   $('task-cancel').addEventListener('click', resetForm);
   renderSortOptions();

@@ -136,6 +136,23 @@
       <ul id="today-list" class="today-list"></ul>
     </section>
 
+    <section class="card cal-card" aria-labelledby="cal-title">
+      <h2 id="cal-title"><span class="icon lilac" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></svg></span>לוח שנה חודשי</h2>
+      <div class="cal-head">
+        <h3 id="cal-month" aria-live="polite"></h3>
+        <div class="cal-nav">
+          <button type="button" id="cal-prev" class="btn small">החודש הקודם</button>
+          <button type="button" id="cal-now" class="btn small">החודש הנוכחי</button>
+          <button type="button" id="cal-next" class="btn small">החודש הבא</button>
+        </div>
+      </div>
+      <table class="cal" aria-labelledby="cal-month">
+        <thead><tr id="cal-days"></tr></thead>
+        <tbody id="cal-body"></tbody>
+      </table>
+      <div id="cal-detail" class="cal-detail" role="region" aria-live="polite" aria-label="פרטי היום שנבחר"></div>
+    </section>
+
     <section class="card charts-card" aria-labelledby="charts-title">
       <div class="charts-head">
         <h2 id="charts-title"><span class="icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7.5 16v-4M12 16V6M16.5 16V9"/></svg></span>גרפים</h2>
@@ -361,6 +378,7 @@
   <script src="js/planner.js"></script>
   <script src="js/chat.js"></script>
   <script src="js/voice.js"></script>
+  <script src="js/calendar.js"></script>
   <script src="js/motivation.js"></script>
   <script src="js/notify.js"></script>
   <script src="js/priority.js"></script>
