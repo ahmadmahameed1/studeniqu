@@ -701,6 +701,8 @@ div.sug { padding: 10px 12px; border: 1px dashed var(--control-border); border-r
 .notif-text { margin: 0; font-weight: 600; grid-column: 2; }
 .notif-date { grid-column: 2; font-size: .85rem; }
 .notif > .btn, .notif-read { grid-column: 3; grid-row: 1 / span 2; justify-self: end; font-size: .85rem; }
+.notif > .notif-snooze { grid-row: 3; }
+.notif-snoozed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; }
 .notif-settings { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
 .notif-settings summary { cursor: pointer; font-weight: 600; color: var(--orange-ink); }
 .notif-settings fieldset { border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 10px 0; padding: 8px 12px; }

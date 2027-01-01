@@ -855,8 +855,8 @@
   function notifStore() {
     try {
       var s = JSON.parse(localStorage.getItem(notifKey())) || {};
-      return { prefs: N.normalizePrefs(s.prefs), read: s.read && typeof s.read === 'object' ? s.read : {} };
-    } catch (e) { return { prefs: N.normalizePrefs(null), read: {} }; }
+      return { prefs: N.normalizePrefs(s.prefs), read: s.read && typeof s.read === 'object' ? s.read : {}, snoozed: N.cleanSnoozed(s.snoozed) };
+    } catch (e) { return { prefs: N.normalizePrefs(null), read: {}, snoozed: {} }; }
   }
   function notifSave(store) {
     try { localStorage.setItem(notifKey(), JSON.stringify(store)); } catch (e) { /* storage full or blocked: works for this visit */ }
@@ -866,14 +866,18 @@
 
   function renderNotifications() {
     var store = notifStore();
-    notifList = N.build(state.tasks, store.prefs, today());
+    var all = N.build(state.tasks, store.prefs, today());
+    notifList = N.awake(all, store.snoozed, today());
+    var asleep = all.length - notifList.length;
+    $('notif-snoozed').hidden = asleep === 0;
+    $('notif-snoozed-text').textContent = asleep === 1 ? tr('התראה אחת נדחתה למחר.') : tr('{n} התראות נדחו למחר.', { n: asleep });
     var unread = N.unreadCount(notifList, store.read);
     $('notif-count').textContent = unread > 9 ? '9+' : String(unread);
     $('notif-count').hidden = unread === 0;
     $('notif-btn').setAttribute('aria-label', N.bellLabel(unread));
     $('notif-btn').classList.toggle('has-unread', unread > 0);
     $('notif-read-all').disabled = unread === 0;
-    $('notif-empty').hidden = notifList.length > 0;
+    $('notif-empty').hidden = all.length > 0;
 
     var ul = $('notif-list');
     var key = focusedKey();
@@ -886,7 +890,10 @@
         el('span', { class: 'notif-date muted', text: formatDate(n.due) }),
         isRead ? el('span', { class: 'notif-read muted', text: tr('נקרא ✓') }) :
           el('button', { type: 'button', class: 'btn small', text: tr('סימון כנקרא'), 'aria-label': tr('סימון כנקרא: {text}', { text: n.text }),
-            'data-focus': 'notif-' + n.id, onclick: function () { markNotifRead([n.id]); } })
+            'data-focus': 'notif-' + n.id, onclick: function () { markNotifRead([n.id]); } }),
+        isRead || !N.canSnooze(n) ? null :
+          el('button', { type: 'button', class: 'btn small notif-snooze', text: tr('להזכיר מחר'), 'aria-label': tr('להזכיר מחר: {text}', { text: n.text }),
+            onclick: function () { snoozeNotif(n.id); } })
       ]));
     });
     if (key && key.indexOf('notif-') === 0) restoreFocus(key, 'notif-title');
@@ -898,6 +905,21 @@
     store.read = N.markRead(store.read, ids, notifList);
     notifSave(store);
     renderNotifications();
+  }
+
+  function snoozeNotif(id) {
+    var store = notifStore();
+    store.snoozed = N.snooze(store.snoozed, id, today());
+    notifSave(store);
+    renderNotifications();
+    moveFocus('notif-title'); // the notification is gone from the list
+  }
+  function wakeNotifs() {
+    var store = notifStore();
+    store.snoozed = {};
+    notifSave(store);
+    renderNotifications();
+    moveFocus('notif-title');
   }
 
   function dayLabel(d) { return d === 1 ? tr('יום לפני') : d === 2 ? tr('יומיים לפני') : tr('{n} ימים לפני', { n: d }); }
@@ -1085,6 +1107,7 @@
     markNotifRead(notifList.map(function (n) { return n.id; }));
     moveFocus('notif-title');
   });
+  $('notif-wake').addEventListener('click', wakeNotifs);
   $('notif-panel').addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleNotifPanel(false); });
   $('np-exams').addEventListener('change', function (e) { setNotifPref('exams', e.target.checked); });
   $('np-deadlines').addEventListener('change', function (e) { setNotifPref('deadlines', e.target.checked); });

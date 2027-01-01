@@ -43,6 +43,8 @@
     'סימון כנקרא': 'Mark as read',
     'סימון כנקרא: {text}': 'Mark as read: {text}',
     'נקרא ✓': 'Read ✓',
+    'להזכיר מחר': 'Remind me tomorrow', 'להזכיר מחר: {text}': 'Remind me tomorrow: {text}', 'להציג עכשיו': 'Show now',
+    'התראה אחת נדחתה למחר.': '1 notification is snoozed until tomorrow.', '{n} התראות נדחו למחר.': '{n} notifications are snoozed until tomorrow.',
     'אין התראות כרגע. הכול בשליטה!': 'No notifications right now. You\'re on top of it!',
     'אילו תזכורות לקבל ומתי': 'Which reminders to get, and when',
     'מבחנים': 'Exams',
