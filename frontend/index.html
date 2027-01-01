@@ -339,6 +339,15 @@
         </div>
         <p id="ach-week-label" class="ach-week-line"></p>
       </div>
+      <div class="goal">
+        <label class="inline">היעד שלי: כמה משימות להשלים השבוע
+          <input id="goal-target" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="0" aria-describedby="goal-line">
+        </label>
+        <div class="ach-bar" id="goal-bar" role="progressbar" aria-labelledby="goal-line" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <span id="goal-fill" class="ach-bar-fill"></span>
+        </div>
+        <p id="goal-line" class="ach-week-line"></p>
+      </div>
       <details class="ach-details">
         <summary>כל התגים</summary>
         <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
@@ -388,6 +397,7 @@
   <script src="js/syllabus.js"></script>
   <script src="js/suggest.js"></script>
   <script src="js/achievements.js"></script>
+  <script src="js/goal.js"></script>
   <script src="js/metrics.js"></script>
   <script src="data/sample-data.js"></script>
   <script src="js/charts.js"></script>

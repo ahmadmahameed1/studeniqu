@@ -267,6 +267,39 @@
       eq(key(), k);
     });
 
+    record('app: a weekly goal is named, and reaching it is announced once', function () {
+      var KEY = 'studeniqu.goal.guest', old = localStorage.getItem(KEY);
+      var input = $('goal-target');
+      var choose = function (v) { input.value = v; input.dispatchEvent(new win.Event('change')); };
+      var mark = function (id, v) {
+        var s = doc.querySelector('#task-list [data-focus="' + id + '"]');
+        s.value = v;
+        s.dispatchEvent(new win.Event('change'));
+      };
+      var open = doc.querySelector('#task-list > li:not(.done) select');
+      var id = open.getAttribute('data-focus'), was = open.value;
+      try {
+        ok(A.accessibleName(input).indexOf('היעד שלי') === 0);
+        choose('1');
+        var start = Number($('goal-line').textContent.match(/\d+/)[0]); // tasks already finished this week
+        choose(String(start + 1));
+        ok(!$('goal-bar').hidden);
+        mark(id, 'done');
+        eq($('goal-bar').getAttribute('aria-valuenow'), '100');
+        ok(/הגעת ליעד השבועי שלך/.test($('toast-text').textContent), $('toast-text').textContent);
+        eq(A.audit(doc), []);
+        $('toast-close').click();
+        mark(id, was);
+        mark(id, 'done');
+        ok(!/היעד השבועי/.test($('toast-text').textContent), 'not announced twice');
+      } finally {
+        mark(id, was);
+        choose('');
+        ok($('goal-bar').hidden, 'no goal, no bar');
+        if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old);
+      }
+    });
+
     record('app: adding a subtask keeps focus in its input', function () {
       var input = doc.querySelector('#task-list .sub-form input');
       var k = input.getAttribute('data-focus');
