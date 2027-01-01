@@ -700,6 +700,28 @@
   }
 
   /* "מה לומדים היום": today's sessions from the approved plan, with each task's current status. */
+  /* Upcoming exams, closest first. Display only. */
+  function renderExams() {
+    var list = window.Studeniqu.notify.upcomingExams(state.tasks, today());
+    $('exams-empty').hidden = list.length > 0;
+    var ul = $('exams-list');
+    ul.hidden = !list.length;
+    ul.textContent = '';
+    list.forEach(function (x) {
+      var t = x.task;
+      var hours = !x.hours ? '' : x.hours === 1 ? tr('נשארה שעת למידה אחת') : tr('נשארו {n} שעות למידה', { n: x.hours });
+      ul.appendChild(el('li', { class: x.days <= 3 ? 'soon' : '' }, [
+        el('span', { class: 'exam-when', text: x.when }),
+        el('span', { class: 'exam-main' }, [
+          el('span', { class: 'exam-title', text: t.title }),
+          el('span', { class: 'exam-meta', text: [t.course ? I.iso(t.course) : '', formatDate(t.due), hours].filter(Boolean).join(' · ') })
+        ]),
+        el('button', { type: 'button', class: 'btn small', text: tr('עריכה'), 'aria-label': tr('עריכת המשימה {title}', { title: t.title }),
+          onclick: function () { startEdit(t); } })
+      ]));
+    });
+  }
+
   function renderToday() {
     var list = P.todaySessions(state.approvedPlan, state.tasks, today());
     $('today-text').textContent = P.todayText(!!state.approvedPlan, list);
@@ -939,6 +961,7 @@
     renderTasks();
     renderWeeklyTotal();
     renderApproved();
+    renderExams();
     renderToday();
     renderReplan();
     renderCharts();

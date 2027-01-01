@@ -23,6 +23,21 @@
       .forEach(function (t) { ok(!N.isExam({ title: t }), t); });
   });
 
+  test('notify: upcoming exams are the open ones from today on, closest first', function () {
+    var T = '2027-01-10';
+    function t(id, title, due, status, hours) { return { id: id, title: title, due: due, status: status || 'todo', estHours: hours || null, subtasks: [] }; }
+    var list = N.upcomingExams([
+      t('far', 'מבחן מסכם', '2027-02-10', 'todo', 8), t('past', 'בוחן', '2027-01-09'), t('done', 'בוחן', '2027-01-12', 'done'),
+      t('nodate', 'מבחן', ''), t('task', 'תרגיל 3', '2027-01-11'), t('prep', 'תרגיל הכנה למבחן', '2027-01-11'),
+      t('two', 'Midterm', '2027-01-12'), t('today', 'בוחן אמצע', T), t('one', 'בחינה בפיזיקה', '2027-01-11')
+    ], T);
+    eq(list.map(function (x) { return x.task.id; }), ['today', 'one', 'two', 'far']);
+    eq(list.map(function (x) { return x.when; }), ['היום', 'מחר', 'בעוד יומיים', 'בעוד 31 ימים']);
+    eq(list[3].hours, 8);
+    eq(list[0].hours, 0, 'no estimate');
+    eq(N.upcomingExams(null, T), []);
+  });
+
   test('notify: an exam that is over is not something to complete', function () {
     var text = N.build([task('a', 'מבחן מסכם', '2027-01-03')], null, T)[0].text;
     ok(/היה לפני 7 ימים/.test(text) && !/עוד אפשר להשלים/.test(text), text);

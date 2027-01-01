@@ -270,6 +270,10 @@
     'הגשה: {date}': 'Due: {date}',
     '{n} שעות': function (v) { return hours(v.n); },
     'שעה אחת': '1 hour',
+    'מבחנים קרובים': 'Upcoming exams',
+    'אין מבחנים קרובים. כדי שמבחן יופיע כאן, הוסיפו משימה עם מועד ועם המילה "מבחן" או "בוחן" בשם.':
+      'No upcoming exams. To see an exam here, add a task with a due date and the word "exam" or "quiz" in its title.',
+    'נשארה שעת למידה אחת': '1 study hour left', 'נשארו {n} שעות למידה': '{n} study hours left',
     'חסר משך': 'no estimate',
     '{done}/{n} תתי-משימות': '{done}/{n} subtasks',
     'סטטוס המשימה {title}': 'Status of the task {title}',

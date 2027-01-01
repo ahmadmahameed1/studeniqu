@@ -55,6 +55,16 @@
 
   function ago(d) { return d === 1 ? tr('אתמול') : d === 2 ? tr('שלשום') : tr('לפני {n} ימים', { n: d }); }
 
+  /* Exams that are not over, closest first: { task, days, when, hours }. hours: study left by the task's estimate (0 = unknown). */
+  function upcomingExams(tasks, today) {
+    return (tasks || []).filter(function (t) {
+      return t && t.status !== 'done' && !!t.due && t.due >= today && isExam(t);
+    }).map(function (t) {
+      var d = daysBetween(today, t.due);
+      return { task: t, days: d, when: d === 0 ? tr('היום') : inDays(d), hours: S.planner.remainingHours(t) };
+    }).sort(function (a, b) { return a.days - b.days || a.task.title.localeCompare(b.task.title); });
+  }
+
   function label(task) { return S.i18n.iso('"' + task.title + '"' + (task.course ? ' (' + task.course + ')' : '')); }
 
   /* The notifications for today, most urgent first. Each id includes the task, its due date and the reminder step,
@@ -114,6 +124,7 @@
     DAY_CHOICES: DAY_CHOICES,
     DEFAULTS: DEFAULTS,
     isExam: isExam,
+    upcomingExams: upcomingExams,
     normalizePrefs: normalizePrefs,
     build: build,
     unreadCount: unreadCount,

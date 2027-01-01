@@ -186,6 +186,19 @@
       ok(button.hidden, 'hidden again');
     });
 
+    record('app: upcoming exams are listed, and editing one moves focus to the form', function () {
+      var items = doc.querySelectorAll('#exams-list li');
+      eq(items.length, 1, 'the sample data has one exam');
+      ok(doc.getElementById('exams-empty').hidden);
+      var title = items[0].querySelector('.exam-title').textContent;
+      var edit = items[0].querySelector('button');
+      ok(A.accessibleName(edit).indexOf(title) !== -1, 'the button names the exam');
+      edit.click();
+      eq(doc.activeElement.id, 'task-title');
+      eq(doc.activeElement.value, title);
+      doc.getElementById('task-cancel').click();
+    });
+
     record('app: marking a priority keeps focus, is readable and is stored', function () {
       var find = function () { return doc.querySelector('#task-list select.priority'); };
       var hex = function (c) { return '#' + c.match(/\d+/g).slice(0, 3).map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join(''); };
