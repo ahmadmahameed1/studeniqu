@@ -525,6 +525,10 @@
       ok(forced, 'title falls back to CanvasText in forced-colors mode');
     });
 
+    record('app: the close button of the success message has the color of its text, in light and dark', function () {
+      eq(win.getComputedStyle($('toast-close')).color, win.getComputedStyle($('toast')).color);
+    });
+
     record('app: the achievements card comes after the tasks and the plan, with its badges folded', function () {
       var card = doc.querySelector('.achievements');
       ok(doc.getElementById('plan-title').compareDocumentPosition(card) & 4, 'card is after the plan'); // 4 = following
