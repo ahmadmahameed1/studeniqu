@@ -144,6 +144,47 @@
     return tr('יום {d} {date}', { d: P.dayName(P.weekday(iso)), date: I.shortDate(iso) });
   }
 
+  /* ---------- undo for the last deleted task (until the page is left) ---------- */
+
+  var Undo = window.Studeniqu.undo;
+  var undo = null; // { state, removed, finished, restored }; only for the data it was deleted from
+
+  function deleteTask(task) {
+    var r = Undo.remove(state.tasks, task.id);
+    if (!r.removed) return;
+    undo = { state: state, removed: r.removed, finished: ((achStore() || {}).log || {})[task.id] || null, restored: false };
+    state.tasks = r.tasks;
+    if (editingId === task.id) resetForm();
+    save(); render();
+    moveFocus('tasks-title'); // the task is gone; the undo button is next after the list heading
+  }
+
+  function undoDelete() {
+    if (!undo || undo.state !== state || undo.restored) return;
+    var task = undo.removed.task;
+    state.tasks = Undo.restore(state.tasks, undo.removed);
+    undo.restored = true;
+    if (undo.finished) { // a finished task comes back with the date it was finished on
+      var ach = achStore() || {};
+      ach.log = Object.assign({}, ach.log);
+      ach.log[task.id] = undo.finished;
+      try { localStorage.setItem(achKey(), JSON.stringify(ach)); } catch (e) { /* storage blocked */ }
+    }
+    save(); render();
+    restoreFocus('edit-' + task.id, 'tasks-title'); // the search or a filter may hide it
+  }
+
+  function renderUndo() {
+    if (undo && undo.state !== state) undo = null; // other data was loaded: sample, backup, reset or another account
+    $('undo-text').textContent = !undo ? '' : undo.restored ?
+      tr('המשימה "{title}" חזרה לרשימה.', { title: undo.removed.task.title }) :
+      tr('המשימה "{title}" נמחקה.', { title: undo.removed.task.title });
+    $('undo-btn').hidden = !undo || undo.restored;
+    $('undo-close').hidden = !undo;
+  }
+  $('undo-btn').addEventListener('click', undoDelete);
+  $('undo-close').addEventListener('click', function () { undo = null; renderUndo(); moveFocus('tasks-title'); });
+
   /* ---------- tasks ---------- */
 
   function findTask(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
@@ -331,10 +372,7 @@
       el('button', { type: 'button', class: 'btn small danger', text: tr('מחיקה'), 'aria-label': tr('מחיקת המשימה {title}', { title: task.title }),
         onclick: function () {
           if (!confirm(tr('למחוק את "{title}"?', { title: task.title }))) return;
-          state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
-          if (editingId === task.id) resetForm();
-          save(); render();
-          moveFocus('tasks-title'); // the task is gone; continue from the list heading
+          deleteTask(task);
         } })
     ]);
 
@@ -1041,6 +1079,7 @@
     renderSummary();
     renderAchievements();
     renderTasks();
+    renderUndo();
     renderWeeklyTotal();
     renderApproved();
     renderExams();

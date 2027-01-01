@@ -186,6 +186,45 @@
       ok(button.hidden, 'hidden again');
     });
 
+    record('app: a deleted task can be brought back, with its place, completion date and keyboard focus', function () {
+      var ACH = 'studeniqu.achievements.guest';
+      var order = function () { return Array.prototype.map.call(doc.querySelectorAll('#task-list .task-title'), function (t) { return t.textContent; }); };
+      var before = order();
+      var done = doc.querySelector('#task-list > li.done [data-focus^="status-"]');
+      var id = done.getAttribute('data-focus').slice(7);
+      var store = JSON.parse(localStorage.getItem(ACH)) || {};
+      var hadDate = (store.log || {})[id];
+      store.log = Object.assign({}, store.log);
+      store.log[id] = '2026-01-05';
+      localStorage.setItem(ACH, JSON.stringify(store));
+      ok($('undo-btn').hidden, 'nothing to undo yet');
+
+      done.closest('li').querySelector('.task-actions .danger').click();
+      eq(order().length, before.length - 1);
+      eq(active().id, 'tasks-title');
+      ok(!$('undo-btn').hidden && /נמחקה/.test($('undo-text').textContent));
+      eq(JSON.parse(localStorage.getItem(ACH)).log[id], undefined, 'the date went with the task');
+      eq(A.audit(doc), []);
+
+      $('undo-btn').click();
+      eq(order(), before, 'same place');
+      eq(key(), 'edit-' + id);
+      eq(JSON.parse(localStorage.getItem(ACH)).log[id], '2026-01-05');
+      ok($('undo-btn').hidden && /חזרה לרשימה/.test($('undo-text').textContent));
+      $('undo-close').click();
+      eq([$('undo-text').textContent, $('undo-close').hidden], ['', true]);
+      store = JSON.parse(localStorage.getItem(ACH));
+      if (hadDate) store.log[id] = hadDate; else delete store.log[id];
+      localStorage.setItem(ACH, JSON.stringify(store));
+    });
+
+    record('app: a deletion cannot be undone into other data', function () {
+      doc.querySelector('#task-list .task-actions .danger').click();
+      ok(!$('undo-btn').hidden);
+      $('sample-btn').click();
+      eq([$('undo-btn').hidden, $('undo-text').textContent], [true, '']);
+    });
+
     record('app: upcoming exams are listed, and editing one moves focus to the form', function () {
       var items = doc.querySelectorAll('#exams-list li');
       eq(items.length, 1, 'the sample data has one exam');
