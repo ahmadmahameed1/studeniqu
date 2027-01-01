@@ -1077,6 +1077,8 @@
   $('approve-btn').addEventListener('click', approve);
   $('toast-close').addEventListener('click', hideToast);
   $('reject-btn').addEventListener('click', reject);
+  $('theme-select').value = window.Studeniqu.theme.get();
+  $('theme-select').addEventListener('change', function (e) { window.Studeniqu.theme.set(e.target.value); });
   $('charts-toggle').addEventListener('change', function (e) { setChartPref('show', e.target.checked); });
   $('charts-table').addEventListener('change', function (e) { setChartPref('table', e.target.checked); });
   $('notif-btn').addEventListener('click', function () { toggleNotifPanel($('notif-panel').hidden); });

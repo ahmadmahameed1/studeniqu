@@ -100,6 +100,7 @@
   /* ---------- tests on the real app (iframe) ---------- */
 
   var KEYS = ['studeniqu.lang', 'studeniqu.v1', 'studeniqu.chartsPrefs', 'studeniqu.priority.guest'];
+  KEYS.push('studeniqu.theme');
   var saved = {};
   function backup() { KEYS.forEach(function (k) { saved[k] = localStorage.getItem(k); localStorage.removeItem(k); }); }
   function restore() { KEYS.forEach(function (k) { if (saved[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); }); }
@@ -360,6 +361,26 @@
       var card = doc.querySelector('.achievements');
       ok(doc.getElementById('plan-title').compareDocumentPosition(card) & 4, 'card is after the plan'); // 4 = following
       ok(!doc.querySelector('.ach-details').open, 'badges start folded');
+    });
+
+    record('app: light and dark can be chosen, match the palette, and are remembered', function () {
+      var select = $('theme-select');
+      eq(A.accessibleName(select).indexOf('מראה האתר'), 0);
+      eq(select.value, 'auto');
+      var root = win.getComputedStyle(doc.documentElement);
+      var choose = function (v) { select.value = v; select.dispatchEvent(new win.Event('change')); };
+      ['dark', 'light'].forEach(function (scheme) {
+        choose(scheme);
+        Object.keys(PALETTE[scheme]).forEach(function (name) {
+          if (name === 'primary' || name === 'focus') return; // these point to another variable
+          eq(root.getPropertyValue('--' + name).trim().toLowerCase().replace(/^#fff$/, '#ffffff'), PALETTE[scheme][name], scheme + ' ' + name);
+        });
+        eq(root.colorScheme, scheme === 'dark' ? 'dark' : 'normal');
+        eq(localStorage.getItem('studeniqu.theme'), scheme);
+      });
+      eq(win.Studeniqu.theme.clean('constructor'), 'auto', 'an unknown value');
+      choose('auto');
+      eq(root.getPropertyValue('--bg').trim().toLowerCase(), PALETTE[win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'].bg);
     });
 
     record('app: small buttons are at least 24x24 px (WCAG 2.5.8)', function () {
