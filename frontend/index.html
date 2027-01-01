@@ -343,6 +343,7 @@
         <summary>כל התגים</summary>
         <ul id="ach-list" class="ach-list" aria-label="תגי הישגים"></ul>
       </details>
+      <p class="report-row"><button type="button" id="report-btn" class="btn">הדוח השבועי שלי</button></p>
     </section>
 
     <p class="reset-row"><button type="button" id="reset-btn" class="btn small danger">איפוס הנתונים</button></p>
@@ -362,6 +363,23 @@
       <button type="button" id="reset-cancel" class="btn primary" autofocus>ביטול</button>
       <button type="button" id="reset-backup" class="btn">הורדת גיבוי</button>
       <button type="button" id="reset-confirm" class="btn danger">מחיקת הכול</button>
+    </div>
+  </dialog>
+
+  <dialog id="report-dialog" class="dialog card" aria-labelledby="report-title">
+    <h2 id="report-title" tabindex="-1">הדוח השבועי שלי</h2>
+    <label>איזה שבוע
+      <select id="report-week">
+        <option value="0">השבוע הנוכחי</option>
+        <option value="1">השבוע שעבר</option>
+      </select>
+    </label>
+    <div id="report-body"></div>
+    <p class="muted small">משימה נספרת בשבוע שבו סומנה "הושלם" בדפדפן הזה.</p>
+    <p id="report-status" class="muted" role="status"></p>
+    <div class="form-actions">
+      <button type="button" id="report-copy" class="btn primary">העתקת הדוח</button>
+      <button type="button" id="report-close" class="btn">סגירת הדוח</button>
     </div>
   </dialog>
 
@@ -389,6 +407,7 @@
   <script src="js/suggest.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/metrics.js"></script>
+  <script src="js/report.js"></script>
   <script src="data/sample-data.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/cloud.js"></script>

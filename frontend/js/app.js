@@ -1037,6 +1037,41 @@
     if (hadFocus) moveFocus('ach-title');
   }
 
+  /* ---------- weekly report (computed when it is opened; nothing is saved) ---------- */
+
+  function reportContent() {
+    var r = window.Studeniqu.report.build(state, (achStore() || {}).log || {}, today(), Number($('report-week').value));
+    function named(t) { return I.iso(t.title) + (t.course ? ' (' + I.iso(t.course) + ')' : ''); }
+    function dated(t) { return named(t) + ', ' + formatDate(t.due); }
+    var sections = [
+      { title: tr('מה הושלם ({n})', { n: r.finished.length }), lines: r.finished.length ? r.finished.map(named) : [tr('עוד לא סומנו משימות שהושלמו בשבוע הזה.')] },
+      { title: tr('עוד פתוח מהשבוע הזה ({n})', { n: r.open.length }), lines: r.open.length ? r.open.map(dated) : [tr('לא נשארו משימות פתוחות. יפה!')] }
+    ];
+    if (r.planned) sections.push({ title: tr('למידה בתוכנית המאושרת'), lines: [r.planned === 1 ? tr('שעה אחת') : tr('{n} שעות', { n: r.planned })] });
+    if (r.next.length) sections.push({ title: tr('מה מחכה בשבוע הבא ({n})', { n: r.next.length }), lines: r.next.map(dated) });
+    return { title: tr('שבוע {from} עד {to}', { from: I.shortDate(r.start), to: I.shortDate(r.end) }), sections: sections };
+  }
+
+  function renderReport() {
+    var c = reportContent(), box = $('report-body');
+    $('report-status').textContent = '';
+    box.textContent = '';
+    box.appendChild(el('p', { class: 'report-range', text: c.title }));
+    c.sections.forEach(function (s) {
+      box.appendChild(el('h3', { text: s.title }));
+      box.appendChild(el('ul', null, s.lines.map(function (l) { return el('li', { text: l }); })));
+    });
+  }
+
+  function copyReport() {
+    var c = reportContent();
+    var failed = function () { $('report-status').textContent = tr('ההעתקה נחסמה בדפדפן. אפשר לסמן את הטקסט ולהעתיק.'); };
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(window.Studeniqu.report.toText(c.title, c.sections)).then(function () {
+      $('report-status').textContent = tr('הדוח הועתק.');
+    }, failed);
+  }
+
   function render() {
     renderSummary();
     renderAchievements();
@@ -1079,6 +1114,16 @@
   $('reject-btn').addEventListener('click', reject);
   $('charts-toggle').addEventListener('change', function (e) { setChartPref('show', e.target.checked); });
   $('charts-table').addEventListener('change', function (e) { setChartPref('table', e.target.checked); });
+  $('report-btn').addEventListener('click', function () {
+    $('report-week').value = '0';
+    renderReport();
+    $('report-dialog').showModal();
+    $('report-title').focus();
+  });
+  $('report-week').addEventListener('change', renderReport);
+  $('report-copy').addEventListener('click', copyReport);
+  $('report-close').addEventListener('click', function () { $('report-dialog').close(); });
+  $('report-dialog').addEventListener('close', function () { $('report-body').textContent = $('report-status').textContent = ''; });
   $('notif-btn').addEventListener('click', function () { toggleNotifPanel($('notif-panel').hidden); });
   $('notif-close').addEventListener('click', function () { toggleNotifPanel(false); });
   $('notif-read-all').addEventListener('click', function () {
