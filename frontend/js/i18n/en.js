@@ -262,6 +262,7 @@
     'סדר המיון: {order}. לחיצה הופכת את הסדר': 'Sort order: {order}. Press to reverse it',
     'סינון לפי סטטוס': 'Filter by status',
     'סינון לפי קורס': 'Filter by course', 'כל הקורסים': 'All courses',
+    'סינון לפי עדיפות': 'Filter by priority', 'כל העדיפויות': 'All priorities',
     'הכול': 'All', 'לביצוע': 'To do', 'בתהליך': 'In progress', 'הושלם': 'Done', 'באיחור': 'Overdue',
     'מוצגת משימה אחת': 'Showing 1 task',
     'מוצגות כל {n} המשימות': 'Showing all {n} tasks',

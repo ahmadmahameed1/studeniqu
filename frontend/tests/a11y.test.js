@@ -218,6 +218,21 @@
       eq(stored(), undefined);
     });
 
+    record('app: priority filter has a name, filters the list and keeps focus', function () {
+      var select = $('task-priority-filter');
+      ok(A.accessibleName(select).indexOf('סינון לפי עדיפות') === 0, A.accessibleName(select));
+      var all = doc.querySelectorAll('#task-list > li').length;
+      var high = Array.prototype.filter.call(doc.querySelectorAll('#task-list select.priority'), function (s) { return s.value === 'high'; }).length;
+      var choose = function (v) { select.value = v; select.dispatchEvent(new win.Event('change')); };
+      select.focus();
+      choose('high');
+      eq(doc.querySelectorAll('#task-list > li').length, high);
+      eq(active().id, 'task-priority-filter');
+      eq(select.value, 'high');
+      choose('all');
+      eq(doc.querySelectorAll('#task-list > li').length, all);
+    });
+
     record('app: calendar days are named buttons that open the day and keep focus', function () {
       var C = win.Studeniqu.calendar;
       var total = 0;

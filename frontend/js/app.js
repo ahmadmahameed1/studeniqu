@@ -19,6 +19,7 @@
   var editingId = null;
   var statusFilter = 'all'; // task list status filter; not saved
   var courseFilter = 'all'; // task list course filter; not saved
+  var priorityFilter = 'all'; // task list priority filter; not saved
   var sortReversed = false; // task list order flipped; not saved
 
   /* ---------- storage: the user's account in the database ---------- */
@@ -385,7 +386,9 @@
     var found = S.filterTasks(sortedTasks(), $('task-search').value);
     renderCourseFilter(S.courseOptions(state.tasks, found));
     renderSortDirection();
-    var matching = S.filterByCourse(found, courseFilter);
+    var ofCourse = S.filterByCourse(found, courseFilter);
+    renderPriorityFilter(S.priorityOptions(ofCourse));
+    var matching = S.filterByPriority(ofCourse, priorityFilter);
     var shown = S.filterByStatus(matching, statusFilter, t0);
     shown.forEach(function (t) { list.appendChild(renderTask(t)); });
     $('task-empty').hidden = state.tasks.length > 0;
@@ -404,6 +407,14 @@
       select.appendChild(el('option', { value: o.value, text: I.iso(o.label) + ' (' + o.count + ')' }));
     });
     select.value = courseFilter;
+  }
+
+  /* Priority filter. The counts follow the search and the course. */
+  function renderPriorityFilter(options) {
+    var select = $('task-priority-filter');
+    select.textContent = '';
+    options.forEach(function (o) { select.appendChild(el('option', { value: o.value, text: o.label + ' (' + o.count + ')' })); });
+    select.value = priorityFilter;
   }
 
   /* Status filter radios with live counts. The counts follow the search and the course; the choice is not saved. */
@@ -1063,6 +1074,7 @@
   $('task-sort-dir').addEventListener('click', function () { sortReversed = !sortReversed; renderTasks(); });
   $('task-search').addEventListener('input', renderTasks);
   $('task-course-filter').addEventListener('change', function (e) { courseFilter = e.target.value; renderTasks(); });
+  $('task-priority-filter').addEventListener('change', function (e) { priorityFilter = e.target.value; renderTasks(); });
   $('propose-btn').addEventListener('click', function () {
     propose(null, I.join([tr('זו ההצעה שלי לפי המועדים והזמינות שלך.'), aiOn
       ? tr('אפשר לכתוב לי בחופשיות מה לשנות, למשל: "יש לי מבחן ביום רביעי, תתחיל ממנו".')
@@ -1152,6 +1164,7 @@
     $('task-search').value = '';
     statusFilter = 'all';
     courseFilter = 'all';
+    priorityFilter = 'all';
     dataMsg('');
     replaceState(emptyState());
     showToast(tr('הנתונים אופסו. אפשר להתחיל מחדש.'));

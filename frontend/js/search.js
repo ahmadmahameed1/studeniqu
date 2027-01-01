@@ -72,6 +72,18 @@
     return tasks.filter(function (t) { return value === 'all' || courseKey(t) === value; });
   }
 
+  /* Returns the tasks with one priority level. "all" returns every task. The input array is not changed. */
+  function filterByPriority(tasks, value) {
+    return tasks.filter(function (t) { return value === 'all' || root.Studeniqu.priority.of(t) === value; });
+  }
+
+  /* Options of the priority filter: [{ value, label, count }], "all" first and then high, normal, low. */
+  function priorityOptions(tasks) {
+    return [{ value: 'all', label: tr('כל העדיפויות'), count: tasks.length }].concat(root.Studeniqu.priority.LEVELS.map(function (l) {
+      return { value: l.value, label: tr(l.label), count: filterByPriority(tasks, l.value).length };
+    }));
+  }
+
   /* Status filters, in the order they are shown. "overdue" is any open task past its due date. */
   var STATUS_FILTERS = [
     { value: 'all', label: 'הכול' },
@@ -186,6 +198,8 @@
     matchParts: matchParts,
     courseOptions: courseOptions,
     filterByCourse: filterByCourse,
+    filterByPriority: filterByPriority,
+    priorityOptions: priorityOptions,
     STATUS_FILTERS: STATUS_FILTERS,
     filterByStatus: filterByStatus,
     statusCounts: statusCounts,
